@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
 
-export default function SambaNovaAssistantPage() {
+export default function IndependentAssistantPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,14 +65,14 @@ export default function SambaNovaAssistantPage() {
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-sky-700 dark:text-sky-300">دستیار مستقل، جدا از موتور اصلی</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">هوش مصنوعی اختصاصی دانیال</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">اتصال مستقیم و مستقل به مدل SambaNova؛ کلید فقط روی سرور نگهداری می‌شود.</p>
+            <p className="text-sm font-medium text-sky-700 dark:text-sky-300">موتور زبانی متن‌باز با میزبانی اختصاصی</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">هوش مصنوعی مستقل دانیال</h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">اجرای مدل روی زیرساخت تحت کنترل سامانه؛ بدون وابستگی به APIهای SambaNova یا Groq.</p>
           </div>
           <div className="rounded-full border px-3 py-1.5 text-sm" aria-live="polite">
             {status === "checking" && "در حال بررسی اتصال…"}
-            {status === "ready" && <span className="text-green-700 dark:text-green-400">کلید سرور شناسایی شد</span>}
-            {status === "missing" && <span className="text-red-700 dark:text-red-400">کلید سرور موجود نیست</span>}
+            {status === "ready" && <span className="text-green-700 dark:text-green-400">موتور مستقل متصل است</span>}
+            {status === "missing" && <span className="text-amber-700 dark:text-amber-400">زیرساخت مدل هنوز متصل نشده است</span>}
             {status === "error" && <span className="text-amber-700 dark:text-amber-400">اتصال نیازمند بررسی است</span>}
           </div>
         </div>
@@ -83,8 +83,8 @@ export default function SambaNovaAssistantPage() {
           {messages.length === 0 && (
             <div className="mx-auto mt-12 max-w-xl text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-2xl text-sky-800 dark:bg-sky-950 dark:text-sky-200">د</div>
-              <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">گفتگو با دستیار مستقل</h2>
-              <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">این صفحه مستقیماً از SambaNova پاسخ می‌گیرد و به انتخاب خودکار ارائه‌دهنده در دستیار اصلی وابسته نیست.</p>
+              <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">گفتگو با هوش مصنوعی مستقل دانیال</h2>
+              <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">مدل زبانی روی سرور اختصاصی اجرا می‌شود. پیام‌ها از طریق API امن سامانه ارسال می‌شوند و کلید داخلی به مرورگر منتقل نمی‌شود.</p>
             </div>
           )}
           {messages.map((message, index) => (
@@ -92,21 +92,21 @@ export default function SambaNovaAssistantPage() {
               <article className={message.role === "user"
                 ? "max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-sky-100 px-4 py-3 text-slate-900 dark:bg-sky-950 dark:text-sky-50"
                 : "max-w-[95%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-slate-100 px-4 py-3 leading-8 text-slate-900 dark:bg-slate-800 dark:text-slate-100"}>
-                <p className="mb-1 text-xs font-semibold opacity-60">{message.role === "user" ? "شما" : "دستیار دانیال · SambaNova"}</p>
+                <p className="mb-1 text-xs font-semibold opacity-60">{message.role === "user" ? "شما" : "دستیار دانیال · مدل مستقل"}</p>
                 {message.content}
               </article>
             </div>
           ))}
-          {busy && <div className="text-sm text-slate-500">دستیار در حال آماده‌سازی پاسخ است…</div>}
+          {busy && <div className="text-sm text-slate-500">مدل در حال تولید پاسخ است…</div>}
           <div ref={bottomRef} />
         </div>
 
         {error && <div role="alert" className="mx-4 mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}</div>}
         <form onSubmit={sendMessage} className="border-t border-slate-200 p-3 dark:border-slate-800 md:p-4">
-          <label htmlFor="sambanova-message" className="sr-only">پیام شما</label>
+          <label htmlFor="independent-ai-message" className="sr-only">پیام شما</label>
           <div className="flex items-end gap-2">
             <textarea
-              id="sambanova-message"
+              id="independent-ai-message"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
@@ -121,15 +121,9 @@ export default function SambaNovaAssistantPage() {
               disabled={busy || status !== "ready"}
               className="min-h-12 flex-1 resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-right text-sm text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
-            <button
-              type="submit"
-              disabled={busy || status !== "ready" || !draft.trim()}
-              className="rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              ارسال
-            </button>
+            <button type="submit" disabled={busy || status !== "ready" || !draft.trim()} className="rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-40">ارسال</button>
           </div>
-          <p className="mt-2 text-xs text-slate-500">گفتگو در این صفحه تا زمان تازه‌سازی مرورگر نگهداری می‌شود؛ کلید API به مرورگر ارسال نمی‌شود.</p>
+          <p className="mt-2 text-xs text-slate-500">گفتگو تا زمان تازه‌سازی مرورگر در همین صفحه نگهداری می‌شود.</p>
         </form>
       </section>
     </main>
