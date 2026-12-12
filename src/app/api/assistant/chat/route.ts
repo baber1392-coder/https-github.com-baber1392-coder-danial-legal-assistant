@@ -185,11 +185,12 @@ export async function POST(request: NextRequest) {
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
-  // Gemini is disabled. Prefer Groq, then SambaNova, then OpenAI.
-  const provider = process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  // Prefer the office-controlled self-hosted model gateway. Hosted APIs are fallback only.
+  const localAiConfigured = Boolean(process.env.DANIAL_LOCAL_AI_URL && process.env.DANIAL_LOCAL_AI_TOKEN);
+  const provider = localAiConfigured ? "local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
   if (!provider) {
     return NextResponse.json(
-      { error: "مدل هوش مصنوعی پیکربندی نشده است. مدیر سامانه باید یکی از کلیدهای OPENAI_API_KEY، GROQ_API_KEY یا SAMBANOVA_API_KEY را در Environment سرویس Render ثبت کند." },
+      { error: "مدل هوش مصنوعی پیکربندی نشده است. برای مدل مستقل، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN را در تنظیمات محرمانه سرور ثبت کنید؛ یا یکی از کلیدهای ارائه‌دهندگان پشتیبانی‌شده را تنظیم کنید." },
       { status: 503 }
     );
   }
@@ -440,11 +441,13 @@ export async function POST(request: NextRequest) {
     content: item.content,
   }));
 
-  const model = provider === "sambanova"
-    ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-    : provider === "groq"
-      ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-      : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
+  const model = provider === "local"
+    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-1.5B-Instruct")
+    : provider === "sambanova"
+      ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
+      : provider === "groq"
+        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
+        : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -472,7 +475,50 @@ export async function POST(request: NextRequest) {
     : "";
 
   try {
-    if (provider === "sambanova") {
+    if (provider === "local") {
+      const configuredUrl = process.env.DANIAL_LOCAL_AI_URL!;
+      let endpoint: URL;
+      try {
+        const baseUrl = new URL(configuredUrl);
+        if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost" && baseUrl.hostname !== "127.0.0.1") {
+          throw new Error("HTTPS is required for the local AI gateway");
+        }
+        endpoint = new URL("/v1/chat/completions", baseUrl);
+      } catch {
+        return NextResponse.json({ error: "نشانی امن موتور هوش مصنوعی مستقل معتبر نیست؛ نشانی HTTPS را در تنظیمات سرور بررسی کنید." }, { status: 503 });
+      }
+
+      const apiResponse = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.DANIAL_LOCAL_AI_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: assistantInstructions + researchInstructions },
+            ...input,
+          ],
+          temperature: 0.2,
+          max_tokens: 2000,
+          stream: false,
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(120000),
+      });
+      const result = await apiResponse.json();
+      if (!apiResponse.ok) {
+        console.error("Self-hosted AI gateway request failed", { status: apiResponse.status });
+        return NextResponse.json(
+          { error: "موتور هوش مصنوعی مستقل پاسخ‌گو نیست. وضعیت سرویس مدل و اتصال امن آن بررسی شود." },
+          { status: apiResponse.status === 429 ? 429 : 502 }
+        );
+      }
+      assistantText = typeof result.choices?.[0]?.message?.content === "string"
+        ? result.choices[0].message.content.trim()
+        : "";
+    } else if (provider === "sambanova") {
       const messages = [
         { role: "system", content: assistantInstructions + researchInstructions },
         ...input,
