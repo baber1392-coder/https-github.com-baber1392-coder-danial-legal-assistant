@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>دستیار محلی دانیال</title>
+<style>
+:root{font-family:Tahoma,"Segoe UI",sans-serif;color:#172033;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:0 auto;padding:18px}
+header{background:#172554;color:#fff;border-radius:16px;padding:18px 20px}
+h1{font-size:21px;margin:0 0 7px}.sub{font-size:13px;opacity:.85}
+.panel{background:#fff;border:1px solid #dfe4ee;border-radius:14px;padding:14px;margin-top:14px}
+label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #cbd3e1;border-radius:10px;padding:11px;background:#fff}
+textarea{resize:vertical;min-height:75px;line-height:1.9}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1}
+button{border:0;border-radius:10px;background:#1d4ed8;color:#fff;padding:11px 16px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.muted{color:#64748b;font-size:12px;line-height:1.8}
+#status{font-size:13px;margin-top:8px}.good{color:#15803d}.bad{color:#b91c1c}
+#chat{min-height:220px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.msg{white-space:pre-wrap;line-height:2;border-radius:12px;padding:12px;max-width:94%;overflow-wrap:anywhere}
+.user{background:#e8efff;align-self:flex-start}.assistant{background:#f1f5f9;align-self:flex-end}
+.msg strong{display:block;font-size:12px;margin-bottom:4px;color:#475569}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px}
+.warning{background:#fff7ed;border-color:#fed7aa;color:#9a3412;font-size:12px;line-height:1.9}
+@media(max-width:600px){.wrap{padding:10px}.row{align-items:stretch;flex-direction:column}button{width:100%}.msg{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>دستیار محلی دانیال</h1><div class="sub">مدل روی رایانه شما اجرا می‌شود؛ بدون API پولی و بدون ارسال پیام به سرویس مدل خارجی.</div></header>
+<section class="panel">
+<label for="token">کد دسترسی محلی</label>
+<div class="row"><input id="token" type="password" autocomplete="off" placeholder="کدی که پنجره اجرا نشان می‌دهد"><button id="saveToken" type="button">اتصال</button></div>
+<div id="status">در حال بررسی موتور محلی...</div>
+<p class="muted">کد فقط در حافظه همین صفحه نگهداری می‌شود و در فایل یا پایگاه داده ذخیره نمی‌شود.</p>
+</section>
+<section class="panel warning">
+مدل ۱٫۵ میلیارد پارامتری برای سخت‌افزار ۸ گیگابایتی انتخاب شده و ممکن است در تحلیل‌های پیچیده حقوقی خطا کند. هیچ ماده قانونی یا رأی قضایی را بدون بررسی منبع رسمی مبنای اقدام قرار ندهید. این نسخه به پرونده‌ها، Dropbox، ثنا یا اینترنت متصل نیست.
+</section>
+<section class="panel"><div id="chat"><div class="muted">برای شروع، پرسش خود را بنویسید. گفت‌وگو فقط تا زمان باز بودن این صفحه در حافظه مرورگر می‌ماند.</div></div></section>
+<section class="panel">
+<label for="prompt">پیام شما</label><textarea id="prompt" maxlength="7000" placeholder="پرسش یا متن مورد بررسی را وارد کنید..."></textarea>
+<div class="actions"><span class="muted">حداکثر ۷۰۰۰ نویسه برای هر پیام</span><button id="send" type="button">ارسال به مدل محلی</button></div>
+</section>
+</div>
+<script>
+(function(){
+"use strict";
+var token="", history=[];
+var chat=document.getElementById("chat"), status=document.getElementById("status");
+var tokenInput=document.getElementById("token"), send=document.getElementById("send");
+function add(role,text){
+ var box=document.createElement("div");box.className="msg "+role;
+ var label=document.createElement("strong");label.textContent=role==="user"?"شما":"دستیار دانیال";
+ var content=document.createElement("span");content.textContent=text;
+ box.appendChild(label);box.appendChild(content);chat.appendChild(box);chat.scrollTop=chat.scrollHeight;
+}
+async function health(){
+ try{var r=await fetch("/api/health");var d=await r.json();
+ status.textContent=d.model==="ready"?"موتور مدل آماده است.":"رابط محلی فعال است؛ ابتدا مدل KoboldCpp را اجرا و بارگذاری کنید.";
+ status.className=d.model==="ready"?"good":"bad";
+ }catch(e){status.textContent="اتصال به سرویس محلی برقرار نیست.";status.className="bad";}
+}
+document.getElementById("saveToken").onclick=function(){token=tokenInput.value.trim();status.textContent=token?"کد دسترسی در همین صفحه ثبت شد.":"کد دسترسی را وارد کنید.";status.className=token?"good":"bad";};
+send.onclick=async function(){
+ var text=document.getElementById("prompt").value.trim();
+ if(!text||!token||send.disabled)return;
+ history.push({role:"user",content:text});add("user",text);
+ document.getElementById("prompt").value="";send.disabled=true;send.textContent="در حال پاسخ...";
+ try{
+  var r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json","X-Danial-Token":token},body:JSON.stringify({messages:history})});
+  var d=await r.json();if(!r.ok)throw new Error(d.error||"پاسخ دریافت نشد.");
+  history.push({role:"assistant",content:d.answer});add("assistant",d.answer);
+ }catch(e){history.pop();add("assistant","خطا: "+e.message);}
+ finally{send.disabled=false;send.textContent="ارسال به مدل محلی";}
+};
+document.getElementById("prompt").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send.click();}});
+health();setInterval(health,10000);
+})();
+</script>
+</body>
+</html>
