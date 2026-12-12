@@ -442,7 +442,7 @@ export async function POST(request: NextRequest) {
   }));
 
   const model = provider === "local"
-    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-7B-Instruct")
+    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-1.5B-Instruct")
     : provider === "sambanova"
       ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
       : provider === "groq"
