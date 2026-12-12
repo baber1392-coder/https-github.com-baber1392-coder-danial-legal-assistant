@@ -1,24 +1,9 @@
-# Danial Self-Hosted AI
+# Optional hosted model gateway
 
-This service runs a quantized Qwen2.5 7B Instruct model using llama.cpp. Inference is performed by this service; it does not call SambaNova, Groq, or another hosted model API.
+This Docker service is an optional deployment for operators who already have a compatible host. It is not required for the free Windows 8 local setup.
 
-## Deployment requirements
+The recommended no-subscription path for the user's Windows 8 / 8 GB RAM computer is documented in `local-windows8/README.fa.md`. It uses KoboldCpp and a Qwen2.5-1.5B-Instruct Q4_K_M model locally.
 
-- A dedicated Docker web service with at least 16 GB RAM recommended for this 7B Q4 model. CPU-only inference works but is slower than a GPU.
-- Persistent model cache/storage is strongly recommended. Without it, the model may be downloaded again after a restart or redeploy.
-- Set `DANIAL_LOCAL_AI_TOKEN` to a long random secret in the hosting provider's secret environment settings. Never commit it.
-- Expose the service on its assigned `PORT`. The llama.cpp server protects its OpenAI-compatible API with the configured API key.
+Do not deploy this Docker service to a paid host unless the owner has reviewed and approved the recurring price. A Render-hosted server cannot reach `localhost` on the user's home computer. Do not configure `DANIAL_LOCAL_AI_URL` to a private PC address and expect the Render server to reach it.
 
-## Connect the Next.js application
-
-Set these server-side environment variables on the existing Danial web service:
-
-- `DANIAL_LOCAL_AI_URL`: HTTPS base URL of this model service, without a trailing path.
-- `DANIAL_LOCAL_AI_TOKEN`: the same secret configured on the model service.
-- `DANIAL_LOCAL_AI_MODEL`: `Qwen2.5-7B-Instruct`
-
-The application API route keeps Supabase authentication and office-membership authorization. The model service must not be exposed without its API key.
-
-## Important
-
-The existing Render web app currently uses the free plan. That plan is not suitable for hosting a 7B model. Do not deploy this model service on a paid compute plan without reviewing and approving its price. A 16 GB RAM CPU service is the practical starting point; a GPU host will be faster.
+If this optional service is used on a separately managed host, keep `DANIAL_LOCAL_AI_TOKEN` in server-side secret settings, require HTTPS, and do not expose the model endpoint publicly without access control.
