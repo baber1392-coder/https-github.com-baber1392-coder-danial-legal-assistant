@@ -21,7 +21,7 @@ if errorlevel 1 (
   )
   set PYTHON_CMD=python
 ) else (
-  set PYTHON_CMD=py -3
+  set PYTHON_CMD=py -3.8
 )
 start "Danial Local Model" /min "%~dp0koboldcpp-nocuda.exe" --model "%~dp0models\Qwen2.5-1.5B-Instruct-Q4_K_M.gguf" --host 127.0.0.1 --port 5001 --contextsize 2048 --gpulayers 0
 timeout /t 4 /nobreak >nul
