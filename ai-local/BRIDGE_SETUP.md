@@ -1,21 +1,21 @@
-# اتصال KoboldCpp محلی به دستیار دانیال
+# اتصال KoboldCpp محلی به دستیار دانیال در Windows 8
 
-این پل، مدل را روی رایانه شما نگه می‌دارد. Render فقط درخواست را از HTTPS به رایانه شما عبور می‌دهد؛ هیچ مدل ۷B روی Render میزبانی نمی‌شود و نیازی به اعتبار API خارجی نیست.
+مدل Qwen روی رایانه شما اجرا می‌شود؛ Render فقط درخواست را از HTTPS به رایانه عبور می‌دهد. مدل ۷B روی Render میزبانی نمی‌شود و اعتبار API خارجی لازم نیست.
 
-## اجرا در Windows
-1. KoboldCpp را باز کنید و مطمئن شوید API روی پورت 5001 فعال است.
-2. فایل `cloudflared.exe` نسخه Windows AMD64 را از نشانی زیر دریافت و کنار `bridge.py` قرار دهید:
-   https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-amd64.exe (برای Windows 8 نسخه ۶۴ بیتی) یا https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-386.exe (برای نسخه ۳۲ بیتی)
-3. Python 3 را نصب/اجرا کنید و در همان پوشه دستور `python bridge.py` را اجرا کنید.
-4. مقدار `DANIAL_LOCAL_AI_TOKEN` را از Environment در Render کپی کنید و در پنجره وارد کنید؛ ورودی مخفی است.
-5. نشانی `https://....trycloudflare.com` که برنامه چاپ می‌کند را برای مدیر سامانه بفرستید. پنجره را باز نگه دارید.
+## اجرا
+۱. KoboldCpp را باز نگه دارید. نشانی محلی آن باید `http://localhost:5001/` باشد.
+۲. فایل cloudflared نسخه قدیمی سازگارتر با Windows 8 را دریافت کنید و نام آن را `cloudflared.exe` بگذارید:
+   - ویندوز ۶۴ بیتی: https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-amd64.exe
+   - ویندوز ۳۲ بیتی: https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-386.exe
+۳. فایل `cloudflared.exe` را کنار `bridge.ps1` و `START-BRIDGE.bat` قرار دهید.
+۴. روی `START-BRIDGE.bat` راست‌کلیک و «Run as administrator» را انتخاب کنید.
+۵. مقدار `DANIAL_LOCAL_AI_TOKEN` را از Environment در Render کپی کنید و در پنجره وارد کنید؛ هنگام تایپ نمایش داده نمی‌شود.
+۶. پنجره دوم، نشانی HTTPS موقت با دامنه `trycloudflare.com` نشان می‌دهد. همان نشانی را برای پیکربندی Render ارسال کنید. هر دو پنجره باید باز بمانند.
 
 ## امنیت
-- پراکسی فقط روی 127.0.0.1 گوش می‌دهد و Bearer token را بررسی می‌کند.
-- فقط مسیرهای /v1/chat/completions و /v1/models مجازند.
-- درخواست‌ها و پاسخ‌ها در لاگ چاپ نمی‌شوند.
-- نشانی Quick Tunnel موقت است و با بسته شدن پنجره تغییر می‌کند.
-- KoboldCpp نباید مستقیماً روی اینترنت یا روی 0.0.0.0 بدون کنترل دسترسی منتشر شود.
-- اگر پورت KoboldCpp شما 5001 نیست، متغیر محیطی KOBOLDCPP_PORT را پیش از اجرا تنظیم کنید.
-
-وب‌اپ از قبل از `DANIAL_LOCAL_AI_URL` و `DANIAL_LOCAL_AI_TOKEN` پشتیبانی می‌کند؛ پس از دریافت نشانی تونل، فقط URL سرور Render تنظیم می‌شود.
+- پل فقط روی 127.0.0.1 گوش می‌دهد و Bearer token را بررسی می‌کند.
+- فقط مسیرهای `/v1/chat/completions` و `/v1/models` مجازند.
+- متن درخواست و پاسخ در لاگ چاپ نمی‌شود.
+- KoboldCpp مستقیماً در اینترنت منتشر نمی‌شود.
+- نشانی Quick Tunnel موقت است؛ با بسته شدن تونل باید نشانی جدید ثبت شود.
+- پورت پیش‌فرض KoboldCpp برابر 5001 فرض شده است.
