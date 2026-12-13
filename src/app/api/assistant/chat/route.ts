@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
     if (configuredUrl) {
       const parsedUrl = new URL(configuredUrl);
       if (parsedUrl.protocol === "https:" || parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1") {
-        localAiBaseUrl = parsedUrl.toString().replace(/\\/$/, "");
+        localAiBaseUrl = parsedUrl.toString().replace(/\/$/, "");
       }
     }
   } catch {
@@ -202,7 +202,7 @@ export async function POST(request: NextRequest) {
   const provider = localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
   if (!provider) {
     return NextResponse.json(
-      { error: "مدل هوش مصنوعی پیکربندی نشده است. مدیر سامانه باید یکی از کلیدهای OPENAI_API_KEY، GROQ_API_KEY یا SAMBANOVA_API_KEY را در Environment سرویس Render ثبت کند." },
+      { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
       { status: 503 }
     );
   }
