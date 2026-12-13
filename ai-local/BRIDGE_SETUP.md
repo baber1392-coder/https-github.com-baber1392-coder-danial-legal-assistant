@@ -5,7 +5,7 @@
 ## اجرا در Windows
 1. KoboldCpp را باز کنید و مطمئن شوید API روی پورت 5001 فعال است.
 2. فایل `cloudflared.exe` نسخه Windows AMD64 را از نشانی زیر دریافت و کنار `bridge.py` قرار دهید:
-   https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+   https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-amd64.exe (برای Windows 8 نسخه ۶۴ بیتی) یا https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-386.exe (برای نسخه ۳۲ بیتی)
 3. Python 3 را نصب/اجرا کنید و در همان پوشه دستور `python bridge.py` را اجرا کنید.
 4. مقدار `DANIAL_LOCAL_AI_TOKEN` را از Environment در Render کپی کنید و در پنجره وارد کنید؛ ورودی مخفی است.
 5. نشانی `https://....trycloudflare.com` که برنامه چاپ می‌کند را برای مدیر سامانه بفرستید. پنجره را باز نگه دارید.
