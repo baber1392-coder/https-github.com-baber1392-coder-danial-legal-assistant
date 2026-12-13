@@ -185,8 +185,21 @@ export async function POST(request: NextRequest) {
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
-  // Gemini is disabled. Prefer Groq, then SambaNova, then OpenAI.
-  const provider = process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  // Prefer Danial's self-hosted model when its HTTPS endpoint and shared token are configured.
+  const localAiToken = process.env.DANIAL_LOCAL_AI_TOKEN?.trim() || "";
+  let localAiBaseUrl = "";
+  try {
+    const configuredUrl = process.env.DANIAL_LOCAL_AI_URL?.trim();
+    if (configuredUrl) {
+      const parsedUrl = new URL(configuredUrl);
+      if (parsedUrl.protocol === "https:" || parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1") {
+        localAiBaseUrl = parsedUrl.toString().replace(/\\/$/, "");
+      }
+    }
+  } catch {
+    localAiBaseUrl = "";
+  }
+  const provider = localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. مدیر سامانه باید یکی از کلیدهای OPENAI_API_KEY، GROQ_API_KEY یا SAMBANOVA_API_KEY را در Environment سرویس Render ثبت کند." },
@@ -440,11 +453,13 @@ export async function POST(request: NextRequest) {
     content: item.content,
   }));
 
-  const model = provider === "sambanova"
-    ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-    : provider === "groq"
-      ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-      : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
+  const model = provider === "danial-local"
+    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-7B-Instruct")
+    : provider === "sambanova"
+      ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
+      : provider === "groq"
+        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
+        : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -472,7 +487,32 @@ export async function POST(request: NextRequest) {
     : "";
 
   try {
-    if (provider === "sambanova") {
+    if (provider === "danial-local") {
+      const messages = [
+        { role: "system", content: assistantInstructions + researchInstructions },
+        ...input,
+      ];
+      const apiResponse = await fetch(`${localAiBaseUrl}/v1/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localAiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2000, stream: false }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(180000),
+      });
+      const result = await apiResponse.json().catch(() => ({}));
+      if (!apiResponse.ok) {
+        console.error("Danial self-hosted AI request failed", { status: apiResponse.status });
+        return NextResponse.json({ error: apiResponse.status === 401 || apiResponse.status === 403
+          ? "مجوز دسترسی به موتور هوش مصنوعی اختصاصی دانیال معتبر نیست."
+          : "موتور هوش مصنوعی اختصاصی دانیال پاسخ‌گو نیست." }, { status: 502 });
+      }
+      assistantText = typeof result?.choices?.[0]?.message?.content === "string"
+        ? result.choices[0].message.content.trim()
+        : "";
+    } else if (provider === "sambanova") {
       const messages = [
         { role: "system", content: assistantInstructions + researchInstructions },
         ...input,
