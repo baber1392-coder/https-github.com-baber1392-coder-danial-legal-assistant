@@ -85,7 +85,7 @@ def main():
     print("Authenticated local bridge ready at 127.0.0.1:%d" % PROXY_PORT)
     if not os.path.isfile(CLOUDFLARED):
         print("Place cloudflared.exe beside this script, then run this file again.")
-        print("Download: https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe")
+        print("Windows 8-compatible legacy build (64-bit): https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-amd64.exe")\n        print("Windows 8-compatible legacy build (32-bit): https://github.com/cloudflare/cloudflared/releases/download/2023.8.2/cloudflared-windows-386.exe")
         try:
             while True: threading.Event().wait(3600)
         except KeyboardInterrupt: pass
