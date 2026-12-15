@@ -36,7 +36,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(405, "Method Not Allowed")
             return
         body = None
-        headers = {"Authorization": "Bearer " + TOKEN}
+        # The bridge token authenticates the remote caller only. Do not forward it to KoboldCpp.
+        # KoboldCpp normally accepts its local OpenAI-compatible API without this bridge token.
+        headers = {}
         if self.command == "POST":
             length = int(self.headers.get("Content-Length", "0"))
             if length < 1 or length > 2_000_000:
