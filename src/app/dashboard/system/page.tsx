@@ -45,10 +45,10 @@ export default async function SystemHealthPage() {
     },
   ];
 
-  const aiProvider = process.env.GROQ_API_KEY ? "Groq" : process.env.GEMINI_API_KEY ? "Gemini" : process.env.OPENAI_API_KEY ? "OpenAI" : null;
+  const aiProvider = process.env.DANIAL_LOCAL_AI_URL && process.env.DANIAL_LOCAL_AI_TOKEN ? "موتور محلی دانیال" : process.env.GROQ_API_KEY ? "Groq" : process.env.SAMBANOVA_API_KEY ? "SambaNova" : process.env.OPENAI_API_KEY ? "OpenAI" : null;
   checks.push({
     label: "پیکربندی هوش مصنوعی",
-    detail: aiProvider ? "متغیر کلید " + aiProvider + " در محیط سرور موجود است؛ اعتبار و پاسخ واقعی API با این بررسی تأیید نمی‌شود." : "هیچ کلید ارائه‌دهنده هوش مصنوعی در محیط سرور شناسایی نشد.",
+    detail: aiProvider ? "پیکربندی مسیر فعال بر اساس اولویت واقعی API: " + aiProvider + ". وجود تنظیمات به‌تنهایی سلامت تونل، اعتبار توکن یا پاسخ مدل را تأیید نمی‌کند." : "هیچ مسیر پیکربندی‌شده‌ای برای موتور هوش مصنوعی شناسایی نشد.",
     state: aiProvider ? "warn" : "error",
   });
 
