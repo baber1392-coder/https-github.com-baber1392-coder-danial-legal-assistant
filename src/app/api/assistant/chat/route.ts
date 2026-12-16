@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
   } catch {
     localAiBaseUrl = "";
   }
-  const provider = localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  const provider = process.env.OPENAI_API_KEY ? "openai" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : null;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
@@ -459,7 +459,7 @@ export async function POST(request: NextRequest) {
       ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
       : provider === "groq"
         ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-        : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
+        : (process.env.OPENAI_MODEL || "gpt-6.2-sol");
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
