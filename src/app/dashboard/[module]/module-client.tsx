@@ -428,7 +428,7 @@ export default function ModuleClient({
       const extractedText = selectedFile.type === "text/plain" || selectedFile.name.toLowerCase().endsWith(".txt")
         ? (await selectedFile.text()).slice(0, 200000)
         : null;
-      const { error: metadataError } = await supabase.from("case_documents").insert({
+      const { data: insertedDocument, error: metadataError } = await supabase.from("case_documents").insert({
         office_id: officeId,
         case_id: selectedCase,
         document_type: documentType,
@@ -441,17 +441,31 @@ export default function ModuleClient({
         storage_path: path,
         notes: notes || null,
         uploaded_by: userId,
-      });
+      }).select("id").single();
 
-      if (metadataError) {
+      if (metadataError || !insertedDocument) {
         await supabase.storage.from("case-documents").remove([path]);
-        throw new Error(metadataError.message);
+        throw new Error(metadataError?.message ?? "شناسه سند ثبت نشد.");
+      }
+      let finalMessage = "سند با موفقیت به پرونده انتخاب‌شده متصل و در مخزن خصوصی دفتر ذخیره شد.";
+      if (selectedFile.type.startsWith("image/") || selectedFile.type === "application/pdf" || selectedFile.name.toLowerCase().endsWith(".pdf")) {
+        const ocrResponse = await fetch("/api/documents/ocr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ document_id: insertedDocument.id }),
+        });
+        const ocrResult = await ocrResponse.json().catch(() => ({}));
+        if (ocrResponse.ok && ocrResult.status === "completed") {
+          finalMessage += " متن سند نیز با OCR فارسی و انگلیسی استخراج و ثبت شد.";
+        } else {
+          finalMessage += " فایل ذخیره شد؛ OCR هنوز تکمیل نشده است: " + String(ocrResult.error ?? ocrResult.reason ?? "سرویس در دسترس نیست.");
+        }
       }
       setSelectedFile(null);
       setSelectedCase("");
       setNotes("");
       setFileInputKey((value) => value + 1);
-      setMessage("سند با موفقیت به پرونده انتخاب‌شده متصل و در مخزن خصوصی دفتر ذخیره شد.");
+      setMessage(finalMessage);
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "بارگذاری سند انجام نشد.");
