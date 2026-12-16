@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, Header, HTTPException
 from fastapi.responses import JSONResponse
-from PIL import Image, ImageSequence
+from PIL import Image, ImageSequence, ImageDraw, ImageFont
 import pytesseract
 from pytesseract import Output
 import ocrmypdf
@@ -59,8 +59,15 @@ def ocr_image_bytes(data: bytes):
 def health():
     try:
         langs = pytesseract.get_languages(config="")
-        return {"status":"ok","engine":"tesseract","tesseract_version":str(pytesseract.get_tesseract_version()),
+        sample = Image.new("RGB", (900, 180), "white")
+        draw = ImageDraw.Draw(sample)
+        draw.text((30, 45), "DANIAL OCR TEST 12345", fill="black", font=ImageFont.load_default(size=48))
+        sample_text = pytesseract.image_to_string(sample, lang="eng", config="--psm 6").strip()
+        self_test = "DANIAL" in sample_text.upper() and "12345" in sample_text
+        return {"status":"ok" if self_test and "fas" in langs and "eng" in langs else "degraded",
+                "engine":"tesseract","tesseract_version":str(pytesseract.get_tesseract_version()),
                 "languages":{"fas":"fas" in langs,"eng":"eng" in langs},
+                "self_test":{"passed":self_test,"sample_ocr":sample_text},
                 "pdf_engine":"ocrmypdf","authenticated":bool(TOKEN)}
     except Exception as e:
         return JSONResponse(status_code=503,content={"status":"degraded","error":type(e).__name__})
