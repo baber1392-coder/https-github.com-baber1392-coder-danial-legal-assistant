@@ -20,6 +20,6 @@ export async function GET() {
     connectedAt: data?.connected_at ?? null,
     scopes: data?.granted_scopes ?? [],
     documents: count ?? 0,
-    appConfigured: Boolean(process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET && process.env.DROPBOX_TOKEN_ENCRYPTION_KEY),
+    appConfigured: Boolean(process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET && (process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)),
   }, { headers: { "Cache-Control": "no-store" } });
 }
