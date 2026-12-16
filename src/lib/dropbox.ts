@@ -14,7 +14,7 @@ export async function getDropboxAdminContext() {
 }
 
 function encryptionKey() {
-  const secret = process.env.DROPBOX_TOKEN_ENCRYPTION_KEY;
+  const secret = process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY;
   if (!secret) throw new Error("DROPBOX_TOKEN_ENCRYPTION_KEY is not configured");
   return createHash("sha256").update(secret, "utf8").digest();
 }
