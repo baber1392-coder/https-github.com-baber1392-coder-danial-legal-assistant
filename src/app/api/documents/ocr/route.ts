@@ -104,14 +104,14 @@ export async function POST(request: Request) {
     if (!response.ok) throw new Error("OCR worker HTTP " + response.status);
     const result = await response.json() as {
       status?: string; raw_text?: string; normalized_text?: string;
-      pages?: number; confidence?: number | null;
+      pages?: number; confidence?: number | null; engine?: string;
     };
     const raw = String(result.raw_text ?? "");
     const normalized = String(result.normalized_text ?? "");
     if (result.status !== "completed" || !raw.trim() || !normalized.trim()) {
       await supabase.from("case_documents").update({
         extraction_status: "failed", checksum_sha256: sha256,
-        extraction_engine: "tesseract+ocrmypdf",
+        extraction_engine: String(result.engine ?? "tesseract+ocrmypdf"),
       }).eq("id", documentId).eq("office_id", office.id);
       return NextResponse.json({ status: "failed", reason: "OCR متن قابل اتکایی استخراج نکرد؛ کنترل دستی لازم است." }, { status: 422 });
     }
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       page_count: Number(result.pages ?? 0) || null,
       checksum_sha256: sha256,
       ocr_confidence: typeof result.confidence === "number" ? result.confidence : null,
-      extraction_engine: "tesseract+ocrmypdf (fas+eng)",
+      extraction_engine: String(result.engine ?? "tesseract+ocrmypdf (fas+eng)"),
     }).eq("id", documentId).eq("office_id", office.id);
     if (saveError) throw new Error("ذخیره متن OCR در پایگاه داده ناموفق بود.");
 
