@@ -2,6 +2,9 @@ import os
 import re
 import io
 import tempfile
+import json
+import mimetypes
+import urllib.request
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, Header, HTTPException
@@ -16,6 +19,8 @@ app = FastAPI(title="Danial Private OCR Worker", docs_url=None, redoc_url=None, 
 MAX_BYTES = int(os.getenv("OCR_MAX_BYTES", str(40 * 1024 * 1024)))
 MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "80"))
 TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
+FARSIHOOSH_API_KEY = os.getenv("FARSIHOOSH_API_KEY", "")
+FARSIHOOSH_MODEL = os.getenv("FARSIHOOSH_MODEL", "bina-0.4-koochik")
 
 def authorize(value: Optional[str]):
     if not TOKEN:
@@ -31,7 +36,42 @@ def normalize_fa(text: str) -> str:
     text = re.sub(r" *\n *", "\n", text)
     return text.strip()
 
-def ocr_image_bytes(data: bytes):
+def farsihoosh_image_ocr(data: bytes, filename: str):
+    """Use optional Persian OCR provider for supported small images; return None for local fallback."""
+    if not FARSIHOOSH_API_KEY or len(data) > 3 * 1024 * 1024:
+        return None
+    mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    if mime not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+        return None
+    boundary = "----DanialOCRBoundary7MA4YWxkTrZu0gW"
+    header = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{Path(filename).name}"\r\n'
+        f"Content-Type: {mime}\r\n\r\n"
+    ).encode("utf-8")
+    body = header + data + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    url = "https://farsihoosh.ir/api/ocr?model=" + FARSIHOOSH_MODEL
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={
+            "Authorization": "Bearer " + FARSIHOOSH_API_KEY,
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=50) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        text = str(payload.get("text") or "").strip()
+        return (text, payload.get("gen_ms")) if text else None
+    except Exception:
+        return None
+
+
+def ocr_image_bytes(data: bytes, filename: str = "image.jpg"):
+    provider_result = farsihoosh_image_ocr(data, filename)
+    if provider_result:
+        return provider_result[0], [], 1, "farsihoosh/" + FARSIHOOSH_MODEL
     try:
         im = Image.open(io.BytesIO(data))
         frames, confs = [], []
@@ -46,14 +86,19 @@ def ocr_image_bytes(data: bytes):
                 if word:
                     words.append(word)
                     try:
-                        c = float(d["conf"][i])
-                        if c >= 0: confs.append(c)
-                    except (ValueError, TypeError, KeyError): pass
+                        confidence_value = float(d["conf"][i])
+                        if confidence_value >= 0:
+                            confs.append(confidence_value)
+                    except (ValueError, TypeError, KeyError):
+                        pass
             frames.append(" ".join(words))
-        return "\n\n".join(frames), confs, len(frames)
-    except HTTPException: raise
+        return "\n\n".join(frames), confs, len(frames), "tesseract"
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=422, detail=f"Image decode/OCR failed: {type(e).__name__}")
+
+
 
 @app.get("/health")
 def health():
@@ -96,10 +141,10 @@ async def run_ocr(file: UploadFile = File(...), authorization: Optional[str] = H
         return {"status":"completed" if raw else "needs_ocr","filename":name,
                 "mime_type":mime or "application/pdf","pages":pages,"raw_text":raw,
                 "normalized_text":normalize_fa(raw),"confidence":None,
-                "confidence_note":"OCRmyPDF does not expose a calibrated aggregate confidence"}
-    raw,confs,pages = ocr_image_bytes(data)
+                "confidence_note":"OCRmyPDF does not expose a calibrated aggregate confidence","engine":"tesseract+ocrmypdf"}
+    raw,confs,pages,engine = ocr_image_bytes(data, name)
     confidence = round(sum(confs)/len(confs),2) if confs else None
     return {"status":"completed" if raw.strip() else "needs_ocr","filename":name,
             "mime_type":mime or "application/octet-stream","pages":pages,"raw_text":raw,
-            "normalized_text":normalize_fa(raw),"confidence":confidence,
-            "confidence_scale":"Tesseract word confidence 0-100"}
+            "normalized_text":normalize_fa(raw),"confidence":confidence,"engine":engine,
+            "confidence_scale":"Tesseract word confidence 0-100" if engine == "tesseract" else None}
