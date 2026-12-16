@@ -1,0 +1,98 @@
+import os
+import re
+import io
+import tempfile
+from pathlib import Path
+from typing import Optional
+from fastapi import FastAPI, UploadFile, File, Header, HTTPException
+from fastapi.responses import JSONResponse
+from PIL import Image, ImageSequence
+import pytesseract
+from pytesseract import Output
+import ocrmypdf
+from pypdf import PdfReader
+
+app = FastAPI(title="Danial Private OCR Worker", docs_url=None, redoc_url=None, openapi_url=None)
+MAX_BYTES = int(os.getenv("OCR_MAX_BYTES", str(40 * 1024 * 1024)))
+MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "80"))
+TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
+
+def authorize(value: Optional[str]):
+    if not TOKEN:
+        raise HTTPException(status_code=503, detail="OCR worker token is not configured")
+    if value != f"Bearer {TOKEN}":
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+def normalize_fa(text: str) -> str:
+    table = str.maketrans({"ي":"ی", "ى":"ی", "ك":"ک", "ۀ":"ه", "ة":"ه", "ؤ":"و", "إ":"ا", "أ":"ا"})
+    text = text.translate(table).replace("\u0640", "")
+    text = re.sub(r"[\u200e\u200f\u202a-\u202e]", "", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    return text.strip()
+
+def ocr_image_bytes(data: bytes):
+    try:
+        im = Image.open(io.BytesIO(data))
+        frames, confs = [], []
+        for idx, frame in enumerate(ImageSequence.Iterator(im)):
+            if idx >= MAX_PAGES:
+                raise HTTPException(status_code=413, detail="Image frame limit exceeded")
+            d = pytesseract.image_to_data(frame.convert("RGB"), lang="fas+eng",
+                                          output_type=Output.DICT, config="--psm 3")
+            words = []
+            for i, word in enumerate(d.get("text", [])):
+                word = (word or "").strip()
+                if word:
+                    words.append(word)
+                    try:
+                        c = float(d["conf"][i])
+                        if c >= 0: confs.append(c)
+                    except (ValueError, TypeError, KeyError): pass
+            frames.append(" ".join(words))
+        return "\n\n".join(frames), confs, len(frames)
+    except HTTPException: raise
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Image decode/OCR failed: {type(e).__name__}")
+
+@app.get("/health")
+def health():
+    try:
+        langs = pytesseract.get_languages(config="")
+        return {"status":"ok","engine":"tesseract","tesseract_version":str(pytesseract.get_tesseract_version()),
+                "languages":{"fas":"fas" in langs,"eng":"eng" in langs},
+                "pdf_engine":"ocrmypdf","authenticated":bool(TOKEN)}
+    except Exception as e:
+        return JSONResponse(status_code=503,content={"status":"degraded","error":type(e).__name__})
+
+@app.post("/v1/ocr")
+async def run_ocr(file: UploadFile = File(...), authorization: Optional[str] = Header(default=None)):
+    authorize(authorization)
+    name = Path(file.filename or "upload").name
+    mime = (file.content_type or "").lower()
+    data = await file.read(MAX_BYTES + 1)
+    if not data: raise HTTPException(status_code=400,detail="Empty file")
+    if len(data) > MAX_BYTES: raise HTTPException(status_code=413,detail="File exceeds configured size limit")
+    if mime == "application/pdf" or name.lower().endswith(".pdf") or data[:5] == b"%PDF-":
+        with tempfile.TemporaryDirectory(prefix="danial-ocr-") as td:
+            src,dst,sidecar = Path(td)/"source.pdf",Path(td)/"ocr.pdf",Path(td)/"sidecar.txt"
+            src.write_bytes(data)
+            try:
+                ocrmypdf.ocr(str(src),str(dst),language=["fas","eng"],force_ocr=True,
+                             deskew=True,rotate_pages=True,optimize=0,sidecar=str(sidecar),
+                             jobs=2,progress_bar=False)
+                raw = sidecar.read_text(encoding="utf-8",errors="replace")
+                pages = len(PdfReader(str(dst)).pages)
+            except Exception as e:
+                raise HTTPException(status_code=422,detail=f"PDF OCR failed: {type(e).__name__}")
+        raw = raw.strip()
+        return {"status":"completed" if raw else "needs_ocr","filename":name,
+                "mime_type":mime or "application/pdf","pages":pages,"raw_text":raw,
+                "normalized_text":normalize_fa(raw),"confidence":None,
+                "confidence_note":"OCRmyPDF does not expose a calibrated aggregate confidence"}
+    raw,confs,pages = ocr_image_bytes(data)
+    confidence = round(sum(confs)/len(confs),2) if confs else None
+    return {"status":"completed" if raw.strip() else "needs_ocr","filename":name,
+            "mime_type":mime or "application/octet-stream","pages":pages,"raw_text":raw,
+            "normalized_text":normalize_fa(raw),"confidence":confidence,
+            "confidence_scale":"Tesseract word confidence 0-100"}
