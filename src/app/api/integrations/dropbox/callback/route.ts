@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const appKey = process.env.DROPBOX_APP_KEY;
   const appSecret = process.env.DROPBOX_APP_SECRET;
   const redirectUri = process.env.DROPBOX_REDIRECT_URI || new URL("/api/integrations/dropbox/callback", request.url).toString();
-  if (!code || !appKey || !appSecret || !process.env.DROPBOX_TOKEN_ENCRYPTION_KEY) return finish(request, "configuration_error");
+  if (!code || !appKey || !appSecret || !(process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)) return finish(request, "configuration_error");
 
   try {
     const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
