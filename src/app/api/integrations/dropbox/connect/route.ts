@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const context = await getDropboxAdminContext();
   if ("error" in context) return NextResponse.json({ error: context.error }, { status: context.status });
   const appKey = process.env.DROPBOX_APP_KEY;
-  if (!appKey || !process.env.DROPBOX_APP_SECRET || !process.env.DROPBOX_TOKEN_ENCRYPTION_KEY) {
+  if (!appKey || !process.env.DROPBOX_APP_SECRET || !(process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)) {
     return NextResponse.json({ error: "تنظیمات برنامه Dropbox در Render کامل نیست. DROPBOX_APP_KEY و DROPBOX_APP_SECRET باید ثبت شوند." }, { status: 503 });
   }
   const state = randomBytes(32).toString("base64url");
