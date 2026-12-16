@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Scale, FolderOpen, Users, CalendarClock, FileText, BookOpen, Wallet,
-  Settings, ShieldCheck, ArrowUpLeft, MessageCircle, Activity, ExternalLink, Archive
+  Settings, ShieldCheck, ArrowUpLeft, MessageCircle, Activity, ExternalLink, Archive, Cloud
 } from "lucide-react";
 import { getUserOffice } from "@/lib/supabase/office";
 
@@ -18,6 +18,7 @@ const navigation = [
   { label: "اعضا و تنظیمات", href: "/dashboard/settings", icon: Settings },
   { label: "سلامت سامانه", href: "/dashboard/system", icon: Activity },
   { label: "اتصال Slack", href: "/dashboard/integrations/slack", icon: MessageCircle },
+  { label: "اتصال Dropbox و OCR", href: "/dashboard/integrations/dropbox", icon: Cloud },
 ];
 
 function formatTehran(value: string) {
