@@ -168,6 +168,8 @@ export default function AssistantChat() {
           </div>
         </header>
 
+        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مسیر اصلی پاسخ‌گویی: OpenAI API (مدل GPT). پیام‌ها و زمینه پرونده، آرشیو یا Slack انتخاب‌شده برای پردازش به OpenAI ارسال می‌شوند. اطلاعات محرمانه را فقط در صورت مجاز بودن این پردازش وارد کنید؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
+
         <div className="assistant-controls">
           <label className="assistant-control">
             <FolderOpen size={16} />
