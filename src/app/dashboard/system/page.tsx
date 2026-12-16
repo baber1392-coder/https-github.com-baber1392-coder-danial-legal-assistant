@@ -45,7 +45,7 @@ export default async function SystemHealthPage() {
     },
   ];
 
-  const aiProvider = process.env.DANIAL_LOCAL_AI_URL && process.env.DANIAL_LOCAL_AI_TOKEN ? "موتور محلی دانیال" : process.env.GROQ_API_KEY ? "Groq" : process.env.SAMBANOVA_API_KEY ? "SambaNova" : process.env.OPENAI_API_KEY ? "OpenAI" : null;
+  const aiProvider = process.env.OPENAI_API_KEY ? "OpenAI API (ChatGPT)" : process.env.DANIAL_LOCAL_AI_URL && process.env.DANIAL_LOCAL_AI_TOKEN ? "موتور محلی دانیال" : process.env.GROQ_API_KEY ? "Groq" : process.env.SAMBANOVA_API_KEY ? "SambaNova" : null;
   checks.push({
     label: "پیکربندی هوش مصنوعی",
     detail: aiProvider ? "پیکربندی مسیر فعال بر اساس اولویت واقعی API: " + aiProvider + ". وجود تنظیمات به‌تنهایی سلامت تونل، اعتبار توکن یا پاسخ مدل را تأیید نمی‌کند." : "هیچ مسیر پیکربندی‌شده‌ای برای موتور هوش مصنوعی شناسایی نشد.",
