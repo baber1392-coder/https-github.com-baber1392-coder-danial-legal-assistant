@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
   } catch {
     localAiBaseUrl = "";
   }
-  const provider = process.env.OPENAI_API_KEY ? "openai" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : null;
+  const provider = localAiBaseUrl && localAiToken ? "danial-local" : null;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
