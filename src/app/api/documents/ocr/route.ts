@@ -75,7 +75,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "دریافت باینری سند از مخزن خصوصی ناموفق بود." }, { status: 502 });
   }
   const bytes = Buffer.from(await blob.arrayBuffer());
-  if (!bytes.length || bytes.length > 50 * 1024 * 1024) {
+  // Keep the API and worker limits aligned (worker default: 40 MiB).
+  if (!bytes.length || bytes.length > 40 * 1024 * 1024) {
     return NextResponse.json({ error: "اندازه باینری سند خارج از محدوده مجاز است." }, { status: 413 });
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -116,6 +117,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "failed", reason: "OCR متن قابل اتکایی استخراج نکرد؛ کنترل دستی لازم است." }, { status: 422 });
     }
 
+    const chunks = splitText(normalized).map((content, chunk_index) => ({
+      office_id: office.id, case_id: document.case_id, document_id: documentId,
+      chunk_index, content,
+    }));
+    // Upsert on the existing unique(document_id, chunk_index) constraint makes retries idempotent.
+    // Replace current indexes first; only then remove stale tail chunks from a previous longer result.
+    if (chunks.length) {
+      const { error: chunkError } = await supabase.from("case_document_chunks")
+        .upsert(chunks, { onConflict: "document_id,chunk_index" });
+      if (chunkError) throw new Error("ثبت قطعه‌های متن OCR ناموفق بود.");
+    }
+    const { error: clearError } = await supabase.from("case_document_chunks")
+      .delete().eq("document_id", documentId).eq("office_id", office.id)
+      .gte("chunk_index", chunks.length);
+    if (clearError) throw new Error("پاک‌سازی قطعه‌های قدیمی مجاز نبود.");
+
     const { error: saveError } = await supabase.from("case_documents").update({
       extracted_text: normalized,
       raw_extracted_text: raw,
@@ -128,18 +145,6 @@ export async function POST(request: Request) {
       extraction_engine: String(result.engine ?? "tesseract+ocrmypdf (fas+eng)"),
     }).eq("id", documentId).eq("office_id", office.id);
     if (saveError) throw new Error("ذخیره متن OCR در پایگاه داده ناموفق بود.");
-
-    const chunks = splitText(normalized).map((content, chunk_index) => ({
-      office_id: office.id, case_id: document.case_id, document_id: documentId,
-      chunk_index, content,
-    }));
-    if (chunks.length) {
-      const { error: clearError } = await supabase.from("case_document_chunks")
-        .delete().eq("document_id", documentId).eq("office_id", office.id);
-      if (clearError) throw new Error("پاک‌سازی قطعه‌های قدیمی مجاز نبود.");
-      const { error: chunkError } = await supabase.from("case_document_chunks").insert(chunks);
-      if (chunkError) throw new Error("ثبت قطعه‌های متن OCR ناموفق بود.");
-    }
     return NextResponse.json({
       status: "completed", document_id: documentId, pages: result.pages ?? null,
       characters: normalized.length, chunks: chunks.length, confidence: result.confidence ?? null,
