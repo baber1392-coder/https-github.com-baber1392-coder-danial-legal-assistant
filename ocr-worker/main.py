@@ -130,6 +130,12 @@ async def run_ocr(file: UploadFile = File(...), authorization: Optional[str] = H
             src,dst,sidecar = Path(td)/"source.pdf",Path(td)/"ocr.pdf",Path(td)/"sidecar.txt"
             src.write_bytes(data)
             try:
+                source_pages = len(PdfReader(str(src)).pages)
+            except Exception as e:
+                raise HTTPException(status_code=422,detail=f"PDF validation failed: {type(e).__name__}")
+            if source_pages > MAX_PAGES:
+                raise HTTPException(status_code=413,detail="PDF page limit exceeded")
+            try:
                 ocrmypdf.ocr(str(src),str(dst),language=["fas","eng"],force_ocr=True,
                              deskew=True,rotate_pages=True,optimize=0,sidecar=str(sidecar),
                              jobs=2,progress_bar=False)
