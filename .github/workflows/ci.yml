@@ -31,7 +31,7 @@ jobs:
       - name: Validate OCR worker
         run: |
           python -m compileall -q ocr-worker
-          python -m unittest discover -s ocr-worker/tests -v
+          cd ocr-worker && python -m unittest discover -s tests -v
       - name: Type check
         run: npm run typecheck
       - name: Production build
