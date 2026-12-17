@@ -168,7 +168,7 @@ export default function AssistantChat() {
           </div>
         </header>
 
-        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مسیر اصلی پاسخ‌گویی: OpenAI API (مدل GPT). پیام‌ها و زمینه پرونده، آرشیو یا Slack انتخاب‌شده برای پردازش به OpenAI ارسال می‌شوند. اطلاعات محرمانه را فقط در صورت مجاز بودن این پردازش وارد کنید؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
+        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مسیر پاسخ‌گویی: موتور اختصاصی دانیال (مدل محلی). در این حالت برای تولید پاسخ از OpenAI، Groq یا SambaNova استفاده نمی‌شود و هزینه API مدل ایجاد نمی‌شود. اگر موتور محلی در دسترس نباشد، پاسخ متوقف می‌شود و به سرویس پولی جایگزین نخواهد شد. پژوهش اینترنتی Firecrawl در صورت فعال‌سازی، سرویس جداگانه‌ای است و ممکن است هزینه داشته باشد.</div>
 
         <div className="assistant-controls">
           <label className="assistant-control">
