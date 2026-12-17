@@ -116,6 +116,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "failed", reason: "OCR متن قابل اتکایی استخراج نکرد؛ کنترل دستی لازم است." }, { status: 422 });
     }
 
+    const chunks = splitText(normalized).map((content, chunk_index) => ({
+      office_id: office.id, case_id: document.case_id, document_id: documentId,
+      chunk_index, content,
+    }));
+    if (chunks.length) {
+      const { error: clearError } = await supabase.from("case_document_chunks")
+        .delete().eq("document_id", documentId).eq("office_id", office.id);
+      if (clearError) throw new Error("پاک‌سازی قطعه‌های قدیمی مجاز نبود.");
+      const { error: chunkError } = await supabase.from("case_document_chunks").insert(chunks);
+      if (chunkError) throw new Error("ثبت قطعه‌های متن OCR ناموفق بود.");
+    }
+
+    // Mark the document completed only after both extracted text and searchable chunks are persisted.
     const { error: saveError } = await supabase.from("case_documents").update({
       extracted_text: normalized,
       raw_extracted_text: raw,
@@ -128,18 +141,6 @@ export async function POST(request: Request) {
       extraction_engine: String(result.engine ?? "tesseract+ocrmypdf (fas+eng)"),
     }).eq("id", documentId).eq("office_id", office.id);
     if (saveError) throw new Error("ذخیره متن OCR در پایگاه داده ناموفق بود.");
-
-    const chunks = splitText(normalized).map((content, chunk_index) => ({
-      office_id: office.id, case_id: document.case_id, document_id: documentId,
-      chunk_index, content,
-    }));
-    if (chunks.length) {
-      const { error: clearError } = await supabase.from("case_document_chunks")
-        .delete().eq("document_id", documentId).eq("office_id", office.id);
-      if (clearError) throw new Error("پاک‌سازی قطعه‌های قدیمی مجاز نبود.");
-      const { error: chunkError } = await supabase.from("case_document_chunks").insert(chunks);
-      if (chunkError) throw new Error("ثبت قطعه‌های متن OCR ناموفق بود.");
-    }
     return NextResponse.json({
       status: "completed", document_id: documentId, pages: result.pages ?? null,
       characters: normalized.length, chunks: chunks.length, confidence: result.confidence ?? null,
