@@ -65,6 +65,12 @@ export async function POST(request: Request) {
   if (!document.case_id || !document.storage_path) {
     return NextResponse.json({ error: "سند فاقد پرونده یا مسیر ذخیره‌سازی معتبر است." }, { status: 422 });
   }
+  if (String(document.storage_path).startsWith("Dropbox:")) {
+    return NextResponse.json(
+      { error: "این سند فعلاً فقط با شناسه Dropbox ثبت شده و در مخزن خصوصی وب‌اپ ذخیره نشده است. ابتدا باید از مسیر مجاز Dropbox به فضای ذخیره‌سازی خصوصی پرونده منتقل شود." },
+      { status: 409 }
+    );
+  }
   if (!/^application\/pdf$|^image\//i.test(String(document.content_type))) {
     return NextResponse.json({ error: "قالب فعلاً برای OCR تصویر یا PDF نیست؛ سند دست‌نخورده باقی ماند." }, { status: 415 });
   }
