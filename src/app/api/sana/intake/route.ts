@@ -41,6 +41,29 @@ function extractNoticeFields(raw: string): NoticeFields {
   };
 }
 
+
+function splitText(text: string, limit = 10000) {
+  const chunks: string[] = [];
+  let current = "";
+  for (const paragraph of text.split(/\\n{2,}/)) {
+    const piece = paragraph.trim();
+    if (!piece) continue;
+    if (piece.length > limit) {
+      if (current) { chunks.push(current); current = ""; }
+      for (let i = 0; i < piece.length; i += limit) chunks.push(piece.slice(i, i + limit));
+      continue;
+    }
+    if (current && current.length + piece.length + 2 > limit) {
+      chunks.push(current);
+      current = piece;
+    } else {
+      current = current ? current + "\\n\\n" + piece : piece;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
 async function matchCase(supabase: Awaited<ReturnType<typeof requireOffice>>["supabase"], officeId: string, fields: NoticeFields) {
   const [byNumber, byArchive] = await Promise.all([
     fields.caseNumber
@@ -105,7 +128,13 @@ export async function POST(request: Request) {
 
   const filename = file.name.replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 180) || "sana-notice";
   const lower = filename.toLowerCase();
-  const contentType = file.type || (lower.endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+  const extension = lower.split(".").pop() ?? "";
+  const inferredType = extension === "pdf" ? "application/pdf" :
+    extension === "png" ? "image/png" : extension === "webp" ? "image/webp" :
+    extension === "tif" || extension === "tiff" ? "image/tiff" :
+    extension === "bmp" ? "image/bmp" : extension === "gif" ? "image/gif" :
+    extension === "jpg" || extension === "jpeg" ? "image/jpeg" : "application/octet-stream";
+  const contentType = file.type && file.type !== "application/octet-stream" ? file.type : inferredType;
   if (!(contentType === "application/pdf" || /^image\/(jpeg|png|webp|tiff|bmp|gif)$/i.test(contentType))) {
     return NextResponse.json({ error: "فقط PDF یا تصویر متعارف ابلاغیه پذیرفته می‌شود." }, { status: 415 });
   }
@@ -217,6 +246,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "ثبت فراداده ابلاغیه در بایگانی دفتر ناموفق بود." }, { status: 500 });
   }
 
+  let chunksSaved = false;
+  if (match.matched?.id && normalizedText.trim()) {
+    const chunks = splitText(normalizedText).map((content, chunk_index) => ({
+      office_id: office.id, case_id: match.matched!.id, document_id: saved.id, chunk_index, content,
+    }));
+    const { error: chunkError } = await supabase.from("case_document_chunks").insert(chunks);
+    chunksSaved = !chunkError;
+  }
+
   let eventSaved = false;
   if (match.matched?.id) {
     const eventDescription = [
@@ -251,6 +289,7 @@ export async function POST(request: Request) {
     matchReason: match.reason,
     fields,
     eventSaved,
+    chunksSaved,
     message: match.matched
       ? "ابلاغیه در بایگانی خصوصی ذخیره و به پرونده‌ای با شناسه دقیق و یکتا متصل شد."
       : "ابلاغیه در بایگانی خصوصی ذخیره شد، اما به دلیل نبود تطبیق قطعی به هیچ پرونده‌ای متصل نشد.",
