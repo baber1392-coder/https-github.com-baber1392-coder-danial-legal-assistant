@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { requireOffice } from "@/lib/supabase/office";
 import SanaIntakeClient from "./sana-intake-client";
 
@@ -9,6 +11,7 @@ export default async function SanaNoticePage() {
 
   return (
     <main className="main max-w-5xl mx-auto">
+      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-slate-500 mb-6"><ArrowRight size={16} /> بازگشت به داشبورد</Link>
       <div className="card mb-5">
         <div className="eyebrow">دفتر: {office.name}</div>
         <h1 className="mt-2">ناظر هوشمند ابلاغیه ثنا</h1>
