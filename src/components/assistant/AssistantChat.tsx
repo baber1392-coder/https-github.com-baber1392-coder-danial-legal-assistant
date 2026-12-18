@@ -9,6 +9,14 @@ type CaseOption = { id: string; title: string; case_number: string | null; archi
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 type SlackChannel = { id: string; name: string; isPrivate: boolean; isMember: boolean; memberCount: number | null };
 
+function renderMessageText(content: string) {
+  return content.split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
+    /^https?:\/\//i.test(part)
+      ? <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a>
+      : part
+  );
+}
+
 export default function AssistantChat() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [cases, setCases] = useState<CaseOption[]>([]);
@@ -168,7 +176,7 @@ export default function AssistantChat() {
           </div>
         </header>
 
-        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مسیر اصلی پاسخ‌گویی: OpenAI API (مدل GPT). پیام‌ها و زمینه پرونده، آرشیو یا Slack انتخاب‌شده برای پردازش به OpenAI ارسال می‌شوند. اطلاعات محرمانه را فقط در صورت مجاز بودن این پردازش وارد کنید؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
+        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مدل پاسخ‌گویی از تنظیمات سرور انتخاب می‌شود: ابتدا موتور محلی دانیال و سپس ارائه‌دهندگان پشتیبانِ پیکربندی‌شده. پیام و زمینه انتخابی پرونده یا Slack برای پردازش به مدل منتخب ارسال می‌شود؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
 
         <div className="assistant-controls">
           <label className="assistant-control">
@@ -195,7 +203,7 @@ export default function AssistantChat() {
           )}
           <label className="assistant-toggle">
             <input type="checkbox" checked={useWebSearch} onChange={(e) => setUseWebSearch(e.target.checked)} />
-            <Globe2 size={16} /> پژوهش اینترنتی با Firecrawl
+            <Globe2 size={16} /> پژوهش اینترنتی
           </label>
         </div>
 
@@ -211,7 +219,7 @@ export default function AssistantChat() {
         )}
         {useWebSearch && (
           <div className="assistant-privacy-banner">
-            با فعال بودن این گزینه، متن پرسش جاری برای جست‌وجو به Firecrawl ارسال می‌شود؛ متن پرونده و اسناد آن ارسال نمی‌شود. منابع بازیابی‌شده در اختیار دستیار قرار می‌گیرند و پاسخ باید پیوند منابع را ارائه کند. استفاده از Firecrawl ممکن است اعتبار API مصرف کند.
+            با فعال بودن این گزینه، متن پرسش جاری (پس از حذف الگوهای شماره‌ای طولانی) به موتور جست‌وجوی پیکربندی‌شده ارسال می‌شود؛ متن پرونده و اسناد آن برای جست‌وجو ارسال نمی‌شود. نتایج فقط سرنخ پژوهشی‌اند و باید متن منبع اولیه بررسی شود. استفاده از Firecrawl ممکن است اعتبار API مصرف کند.
           </div>
         )}
 
@@ -236,7 +244,7 @@ export default function AssistantChat() {
                   <div className="assistant-message-avatar">{item.role === "assistant" ? <Bot size={17} /> : "شما"}</div>
                   <div className="assistant-message-content">
                     <div className="assistant-message-label">{item.role === "assistant" ? "دستیار دانیال" : "شما"}</div>
-                    <div className="assistant-message-text">{item.content}</div>
+                    <div className="assistant-message-text">{renderMessageText(item.content)}</div>
                   </div>
                 </article>
               ))}
