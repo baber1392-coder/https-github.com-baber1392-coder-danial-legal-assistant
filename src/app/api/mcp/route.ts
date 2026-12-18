@@ -103,7 +103,7 @@ const mcpHandler = createMcpHandler(() => {
       }
 
       try {
-        const sourceHint = query.includes("نظریه مشورتی") || query.includes("اداره حقوقی") ? "site:edarehoquqy.eadl.ir"
+        const sourceHint = (query.includes("نظریه") && query.includes("مشورتی")) || query.includes("اداره حقوقی") || query.includes("اداره کل حقوقی") ? "site:edarehoquqy.eadl.ir"
           : query.includes("وحدت رویه") ? "site:eadl.ir/vahdatravieh"
             : query.includes("رأی مشابه") || query.includes("رای مشابه") || query.includes("آرای قضایی") || query.includes("دادنامه") ? "site:ara.jri.ac.ir"
               : query.includes("قانون") || query.includes("ماده ") || query.includes("آیین‌نامه") ? "site:qavanin.ir"
