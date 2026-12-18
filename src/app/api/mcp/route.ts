@@ -83,7 +83,7 @@ const mcpHandler = createMcpHandler(() => {
     "danial_legal_web_search",
     {
       description:
-        "جست‌وجوی منابع عمومی برای پژوهش حقوقی ایران از طریق Firecrawl پیکربندی‌شده در سرور. نتایج وب باید با منابع رسمی و اولیه تطبیق داده شوند.",
+        "جست‌وجوی منابع عمومی برای پژوهش حقوقی ایران از طریق Firecrawl؛ با هدایت پرسش‌های نظریه مشورتی، وحدت رویه، رأی مشابه و قانون به دامنه رسمی متناظر. نتایج وب باید با متن منبع رسمی تطبیق داده شوند.",
       inputSchema: z.object({
         query: z.string().min(3).max(900),
       }),
@@ -103,6 +103,12 @@ const mcpHandler = createMcpHandler(() => {
       }
 
       try {
+        const sourceHint = query.includes("نظریه مشورتی") || query.includes("اداره حقوقی") ? "site:edarehoquqy.eadl.ir"
+          : query.includes("وحدت رویه") ? "site:eadl.ir/vahdatravieh"
+            : query.includes("رأی مشابه") || query.includes("رای مشابه") || query.includes("آرای قضایی") || query.includes("دادنامه") ? "site:ara.jri.ac.ir"
+              : query.includes("قانون") || query.includes("ماده ") || query.includes("آیین‌نامه") ? "site:qavanin.ir"
+                : "";
+        const targetedQuery = [query.trim(), sourceHint].filter(Boolean).join(" ").slice(0, 900);
         const response = await fetch("https://api.firecrawl.dev/v2/search", {
           method: "POST",
           headers: {
@@ -110,7 +116,7 @@ const mcpHandler = createMcpHandler(() => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            query: query.trim(),
+            query: targetedQuery,
             limit: 6,
             scrapeOptions: {
               formats: ["markdown"],
