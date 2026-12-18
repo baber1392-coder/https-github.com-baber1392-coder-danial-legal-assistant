@@ -55,7 +55,7 @@ const mcpHandler = createMcpHandler(() => {
           process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET
         ),
         dropboxOAuth: Boolean(
-          process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET &&
+          process.env.DROPBOX_APP_KEY &&
             (process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)
         ),
         ocrWorker: Boolean(process.env.OCR_WORKER_URL && process.env.OCR_WORKER_TOKEN),
