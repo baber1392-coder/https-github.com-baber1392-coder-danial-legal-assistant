@@ -137,6 +137,7 @@ export async function POST(request: Request) {
     try {
       const body = new FormData();
       body.append("file", new Blob([bytes], { type: contentType }), filename);
+      body.append("local_only", "true");
       const response = await fetch(workerUrl.replace(/\/$/, "") + "/v1/ocr", {
         method: "POST",
         headers: { Authorization: "Bearer " + workerToken },
