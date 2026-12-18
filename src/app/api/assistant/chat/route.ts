@@ -47,54 +47,119 @@ function isResponse(value: OfficeContext | NextResponse): value is NextResponse 
   return value instanceof NextResponse;
 }
 
+type LegalSourceKind = "advisory_opinion" | "unification" | "judicial_decision" | "legislation" | "general";
+
+function classifyLegalSource(query: string): LegalSourceKind {
+  const value = query.replace(/\s+/g, " ").trim();
+  if (/(نظریه|نظریات|مشورتی|اداره\s*کل\s*حقوقی)/u.test(value)) return "advisory_opinion";
+  if (/وحدت\s*رویه/u.test(value)) return "unification";
+  if (/(رأی|رای|دادنامه|آرای قضایی|آرای مشابه)/u.test(value)) return "judicial_decision";
+  if (/(قانون|ماده\s*\d+|آیین‌نامه|مقرره)/u.test(value)) return "legislation";
+  return "general";
+}
+
 async function searchWithFirecrawl(query: string) {
   const apiKey = process.env.FIRECRAWL_API_KEY;
-  if (!apiKey) return { configured: false, context: "", sources: [] as Array<{ title: string; url: string }> };
+  if (!apiKey) return { configured: false, context: "", sources: [] as Array<{ title: string; url: string; sourceType: string; verificationStatus: string }> };
 
-  // هدایت جست‌وجو به منبع اولیه متناسب با نوع سند حقوقی
-  const sourceHint = (query.includes("نظریه") && query.includes("مشورتی")) || query.includes("اداره حقوقی") || query.includes("اداره کل حقوقی") ? "site:edarehoquqy.eadl.ir"
-    : query.includes("وحدت رویه") ? "site:eadl.ir/vahdatravieh"
-    : query.includes("رأی مشابه") || query.includes("رای مشابه") || query.includes("آرای قضایی") || query.includes("دادنامه") ? "site:ara.jri.ac.ir"
-    : query.includes("قانون") || query.includes("ماده ") || query.includes("آیین‌نامه") ? "site:qavanin.ir"
-    : "";
-  const searchQuery = [query, sourceHint].filter(Boolean).join(" ").slice(0, 900);
+  const kind = classifyLegalSource(query);
+  const primary = {
+    advisory_opinion: { domain: "edarehoquqy.eadl.ir", hint: "site:edarehoquqy.eadl.ir" },
+    unification: { domain: "eadl.ir", hint: "site:eadl.ir/vahdatravieh" },
+    judicial_decision: { domain: "ara.jri.ac.ir", hint: "site:ara.jri.ac.ir" },
+    legislation: { domain: "qavanin.ir", hint: "site:qavanin.ir" },
+    general: { domain: "", hint: "" },
+  }[kind];
 
-  const response = await fetch("https://api.firecrawl.dev/v2/search", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query: searchQuery,
-      limit: 6,
-      scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(60000),
-  });
+  // Strip long numeric identifiers before sending a query to an external search provider.
+  const privacyReducedQuery = query
+    .replace(/\b09\d{9}\b/g, " ")
+    .replace(/\b\d{10,20}\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 700);
 
-  const result = await response.json();
-  if (!response.ok || result.success === false) {
-    const detail = typeof result?.error === "string" ? result.error : "Firecrawl search failed";
-    console.error("Firecrawl search failed", { status: response.status, detail });
-    throw new Error("جست‌وجوی وب از طریق Firecrawl انجام نشد. کلید، اعتبار و دسترسی سرویس بررسی شود.");
+  const runSearch = async (searchQuery: string) => {
+    const response = await fetch("https://api.firecrawl.dev/v2/search", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query: searchQuery,
+        limit: 6,
+        scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(60000),
+    });
+    const result = await response.json();
+    if (!response.ok || result.success === false) {
+      const detail = typeof result?.error === "string" ? result.error : "Firecrawl search failed";
+      console.error("Firecrawl search failed", { status: response.status, detail });
+      throw new Error("جست‌وجوی وب از طریق Firecrawl انجام نشد. کلید، اعتبار و دسترسی سرویس بررسی شود.");
+    }
+    return Array.isArray(result.data) ? result.data : Array.isArray(result.results) ? result.results : [];
+  };
+
+  let rows: any[] = [];
+  if (primary.hint) {
+    rows = await runSearch([privacyReducedQuery, primary.hint].filter(Boolean).join(" "));
+    const hasPrimaryDomain = rows.some((item: any) => {
+      try { return new URL(item.url).hostname === primary.domain || new URL(item.url).hostname.endsWith("." + primary.domain); }
+      catch { return false; }
+    });
+    if (!hasPrimaryDomain && kind === "advisory_opinion") {
+      // The Legal Affairs portal may be unreachable. ara.jri exposes a separate
+      // catalogue of advisory-opinion references (Law/Index?type=71); treat it
+      // only as a discovery fallback, not as the authoritative original text.
+      rows = await runSearch([privacyReducedQuery, 'site:ara.jri.ac.ir "نظریه مشورتی"'].filter(Boolean).join(" "));
+    }
+  } else {
+    rows = await runSearch(privacyReducedQuery);
   }
 
-  const rows = Array.isArray(result.data) ? result.data : Array.isArray(result.results) ? result.results : [];
-  const sources = rows
-    .filter((item: any) => typeof item?.url === "string" && (item.url.startsWith("https://") || item.url.startsWith("http://")))
-    .slice(0, 6)
-    .map((item: any) => ({
-      title: typeof item.title === "string" ? item.title.slice(0, 300) : item.url,
-      url: item.url,
-    }));
-  const context = rows.slice(0, 6).map((item: any, index: number) => {
+  const allowedDomain = kind === "advisory_opinion" && rows.some((item: any) => {
+    try { return new URL(item.url).hostname === primary.domain || new URL(item.url).hostname.endsWith("." + primary.domain); }
+    catch { return false; }
+  }) ? primary.domain : kind === "advisory_opinion" ? "ara.jri.ac.ir" : primary.domain;
+
+  const filteredRows = primary.domain
+    ? rows.filter((item: any) => {
+        try {
+          const host = new URL(item.url).hostname;
+          return host === allowedDomain || host.endsWith("." + allowedDomain);
+        } catch { return false; }
+      }).slice(0, 6)
+    : rows.filter((item: any) => typeof item?.url === "string" && /^https?:\/\//i.test(item.url)).slice(0, 6);
+
+  const sourceTypeLabels: Record<LegalSourceKind, string> = {
+    advisory_opinion: "نظریه مشورتی",
+    unification: "رأی وحدت رویه",
+    judicial_decision: "رأی قضایی",
+    legislation: "قانون یا مقرره",
+    general: "منبع عمومی",
+  };
+  const sources = filteredRows.map((item: any) => ({
+    title: typeof item?.title === "string" ? item.title.slice(0, 300) : item.url,
+    url: item.url,
+    sourceType: sourceTypeLabels[kind],
+    verificationStatus: "نتیجه جست‌وجو؛ متن کامل و اصالت سند مستقلاً بررسی نشده است",
+  }));
+  const context = filteredRows.map((item: any, index: number) => {
     const title = typeof item?.title === "string" ? item.title : "منبع " + (index + 1);
     const url = typeof item?.url === "string" ? item.url : "";
     const description = typeof item?.description === "string" ? item.description : "";
     const markdown = typeof item?.markdown === "string" ? item.markdown.slice(0, 6500) : "";
-    return [`منبع ${index + 1}: ${title}`, url, description, markdown].filter(Boolean).join("\n");
+    return [
+      `منبع ${index + 1} - نوع: ${sourceTypeLabels[kind]}`,
+      `عنوان: ${title}`,
+      `نشانی: ${url}`,
+      "وضعیت: نتیجه جست‌وجو است؛ متن کامل، شماره، تاریخ و مرجع باید در منبع اولیه بررسی شود.",
+      description,
+      markdown,
+    ].filter(Boolean).join("\n");
   }).join("\n\n").slice(0, 24000);
 
   return { configured: true, context, sources };
@@ -471,7 +536,7 @@ export async function POST(request: NextRequest) {
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
-  let webSources: Array<{ title: string; url: string }> = [];
+  let webSources: Array<{ title: string; url: string; sourceType: string; verificationStatus: string }> = [];
   let firecrawlUsed = false;
 
   if (useWebSearch && process.env.FIRECRAWL_API_KEY) {
@@ -635,6 +700,13 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error(`${provider} API network error`, error);
     return NextResponse.json({ error: "ارتباط با سرویس هوش مصنوعی برقرار نشد. اتصال سرور و تنظیمات API بررسی شود." }, { status: 502 });
+  }
+
+  if (webSources.length) {
+    assistantText += "\n\nمنابع وبِ بازیابی‌شده (سرنخ پژوهشی؛ نه تأیید متن کامل یا اعتبار حقوقی):\n" +
+      webSources.map((source, index) => `${index + 1}. ${source.sourceType}: ${source.title}\n${source.url}\nوضعیت: ${source.verificationStatus}`).join("\n\n");
+  } else if (useWebSearch && firecrawlUsed) {
+    assistantText += "\n\nدر جست‌وجوی محدود به منبع رسمی، نتیجه قابل ارائه‌ای بازیابی نشد؛ این امر به‌معنای نبود سند نیست.";
   }
 
   const { data: savedAssistant, error: saveAssistantError } = await context.supabase
