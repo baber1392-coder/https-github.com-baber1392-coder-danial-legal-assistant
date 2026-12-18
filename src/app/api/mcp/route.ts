@@ -54,6 +54,11 @@ const mcpHandler = createMcpHandler(() => {
         slackOAuth: Boolean(
           process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET
         ),
+        dropboxOAuth: Boolean(
+          process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET &&
+            (process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)
+        ),
+        ocrWorker: Boolean(process.env.OCR_WORKER_URL && process.env.OCR_WORKER_TOKEN),
         appwriteEndpoint: Boolean(process.env.APPWRITE_ENDPOINT),
         mcpAuthentication: Boolean(process.env.DANIAL_MCP_TOKEN),
       };
@@ -67,8 +72,14 @@ const mcpHandler = createMcpHandler(() => {
                 service: "Danial MCP",
                 status: "reachable",
                 checks,
+                legalResearchSources: {
+                  advisoryOpinions: "edarehoquqy.eadl.ir",
+                  unifiedRulings: "eadl.ir/vahdatravieh",
+                  judicialDecisions: "ara.jri.ac.ir",
+                  statutes: "qavanin.ir",
+                },
                 note:
-                  "این گزارش فقط وجود متغیرهای پیکربندی را می‌سنجد؛ اعتبار کلیدها یا اتصال زنده سرویس‌ها را اثبات نمی‌کند.",
+                  "این گزارش فقط وجود متغیرهای پیکربندی را می‌سنجد؛ اعتبار کلیدها، سلامت زنده سرویس‌ها یا موفقیت پردازش سند را اثبات نمی‌کند.",
               },
               null,
               2
