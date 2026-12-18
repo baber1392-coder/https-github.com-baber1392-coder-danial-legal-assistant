@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const mcpHandler = createMcpHandler(() => {
   const server = new McpServer({
     name: "danial-legal-assistant",
-    version: "1.1.0",
+    version: "1.1.1",
   });
 
   server.registerTool(
@@ -25,7 +25,7 @@ const mcpHandler = createMcpHandler(() => {
             "کاربرد: اتصال کلاینت‌های سازگار با MCP به ابزارهای منتخب دستیار جامع اختصاصی دانیال.",
             "انتقال: Streamable HTTP",
             "نشانی: /api/mcp",
-            "ابزارها: danial_about، danial_health، danial_legal_web_search",
+            "ابزارها: danial_about، danial_health، groq_chat، danial_legal_web_search",
             "محدودیت: این نسخه به اطلاعات پرونده‌ها، اسناد خصوصی یا عملیات نوشتن در پایگاه داده دسترسی ندارد.",
           ].join("\n"),
         },
@@ -61,6 +61,7 @@ const mcpHandler = createMcpHandler(() => {
         ocrWorker: Boolean(process.env.OCR_WORKER_URL && process.env.OCR_WORKER_TOKEN),
         appwriteEndpoint: Boolean(process.env.APPWRITE_ENDPOINT),
         mcpAuthentication: Boolean(process.env.DANIAL_MCP_TOKEN),
+        groqApi: Boolean(process.env.GROQ_API_KEY),
       };
 
       return {
@@ -87,6 +88,83 @@ const mcpHandler = createMcpHandler(() => {
           },
         ],
       };
+    }
+  );
+
+  server.registerTool(
+    "groq_chat",
+    {
+      description:
+        "ارسال یک پرسش متنی به مدل Groq و بازگرداندن پاسخ آن به ChatGPT. فقط متن لازم را ارسال کنید؛ اطلاعات محرمانه موکل، اسرار حرفه‌ای، رمزها و شناسه‌های حساس را بدون ضرورت و مجوز صریح وارد نکنید. کلید API در سرور باقی می‌ماند و هرگز به کلاینت بازگردانده نمی‌شود.",
+      inputSchema: z.object({
+        prompt: z.string().min(1).max(12000),
+        model: z.enum(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]).optional(),
+      }),
+    },
+    async ({ prompt, model }) => {
+      const apiKey = process.env.GROQ_API_KEY?.trim();
+      if (!apiKey) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "کلید Groq در محیط سرور پیکربندی نشده است." }],
+        };
+      }
+
+      try {
+        const selectedModel = model ?? "openai/gpt-oss-120b";
+        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: selectedModel,
+            messages: [{ role: "user", content: prompt }],
+            stream: false,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(60000),
+        });
+
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          const statusMessage =
+            response.status === 401 ? "کلید یا مجوز Groq معتبر نیست." :
+            response.status === 429 ? "محدودیت نرخ یا سهمیه Groq اعمال شده است." :
+            response.status >= 500 ? "سرویس Groq موقتاً پاسخ‌گو نیست." :
+            "درخواست به Groq پذیرفته نشد.";
+          return {
+            isError: true,
+            content: [{ type: "text", text: `${statusMessage} کد وضعیت: ${response.status}` }],
+          };
+        }
+
+        const answer = result?.choices?.[0]?.message?.content;
+        if (typeof answer !== "string" || !answer.trim()) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: "پاسخ متنی معتبری از Groq دریافت نشد." }],
+          };
+        }
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              provider: "Groq",
+              model: selectedModel,
+              answer,
+              usage: result?.usage ?? null,
+            }, null, 2),
+          }],
+        };
+      } catch {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "ارتباط با Groq برقرار نشد یا مهلت پاسخ‌گویی پایان یافت." }],
+        };
+      }
     }
   );
 
