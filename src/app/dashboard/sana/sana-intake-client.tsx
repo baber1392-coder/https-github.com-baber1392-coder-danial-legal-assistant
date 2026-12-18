@@ -20,6 +20,7 @@ type IntakeResult = {
     subject?: string | null;
   };
   eventSaved?: boolean;
+  chunksSaved?: boolean;
   message?: string;
   error?: string;
 };
@@ -107,7 +108,7 @@ export default function SanaIntakeClient() {
                 <p className="text-slate-600">{result.extractionMessage}</p>
                 <p>تطبیق پرونده: <b>{result.matchedCase?.title ?? "تطبیق قطعی انجام نشد"}</b></p>
                 <p className="text-slate-600">{result.matchReason}</p>
-                {result.matchedCase && <p>ثبت رویداد در پرونده: <b>{result.eventSaved ? "انجام شد" : "انجام نشد، نیازمند بررسی"}</b></p>}
+                {result.matchedCase && <><p>ثبت رویداد در پرونده: <b>{result.eventSaved ? "انجام شد" : "انجام نشد، نیازمند بررسی"}</b></p><p>نمایه‌سازی متن برای جست‌وجوی پرونده: <b>{result.chunksSaved ? "انجام شد" : "انجام نشد یا متن استخراج نشد"}</b></p></>}
                 {result.documentId && <p className="text-xs text-slate-500">شناسه سند: {result.documentId}</p>}
               </div>
             </>
