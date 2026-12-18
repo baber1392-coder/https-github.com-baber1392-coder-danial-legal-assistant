@@ -88,7 +88,8 @@ export async function POST() {
       }
     }
 
-    const nextCursor = listing.has_more ? listing.cursor ?? null : null;
+    // Persist the returned cursor even when has_more is false; Dropbox uses it to detect later changes.
+    const nextCursor = listing.cursor ?? integration.sync_cursor ?? null;
     const { error: cursorError } = await context.supabase.from("dropbox_integrations")
       .update({ sync_cursor: nextCursor, updated_at: new Date().toISOString() })
       .eq("office_id", context.officeId);
