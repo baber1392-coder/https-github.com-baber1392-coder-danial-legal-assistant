@@ -1,64 +1,67 @@
-# دستیار جامع اختصاصی دانیال
+# Blog template
 
-سامانه فارسی، راست‌چین و واکنش‌گرا برای مدیریت اطلاعات دفتر وکالت در ایران.
+A modern template designed for blog with a mobile-friendly interface & a customizable theme.
 
-## قابلیت‌های نسخه وب
+## Showcase
 
-- ورود با Supabase Auth و مسیر بازیابی گذرواژه
-- داشبورد با آمار واقعی پرونده‌ها، موکلان، اسناد و مواعد
-- ثبت، مشاهده و ویرایش پرونده‌ها، موکلان، مواعد، منابع پژوهشی و گردش‌های مالی
-- بارگذاری اسناد در مخزن خصوصی Supabase Storage و دریافت لینک امضاشده کوتاه‌مدت
-- ثبت مبنای قانونی، مرجع، شماره و وضعیت اعتبارسنجی منابع حقوقی
-- تفکیک اطلاعات با office_id و سیاست‌های Row Level Security
-- نمایش زمان مواعد بر مبنای منطقه زمانی Asia/Tehran
-- نصب‌پذیری پایه به‌صورت PWA
-- گفتگوی خصوصی با دستیار هوش مصنوعی مبتنی بر Google Gemini (طرح رایگان) یا OpenAI، ذخیره تاریخچه در Supabase و انتخاب اختیاری پرونده
+### 1. Homepage
 
-## راه‌اندازی محلی
+Paginated list of blog with featured blog post at the top. Blog posts can be filtered by categories.
 
-1. Node.js نسخه 20.9 یا بالاتر را نصب کنید.
-2. فایل `.env.example` را به `.env.local` کپی کنید.
-3. URL پروژه و کلید `sb_publishable_...` همان پروژه Supabase را در متغیرهای محیطی قرار دهید.
-4. اجرا کنید:
+### 2. Blog post details
 
-```bash
-npm install
-npm run typecheck
-npm run build
-npm start
-```
+Blog post with detailed description and ability to configure and select variations. Blog posts can be added to the list
+by just writing your content in a markdown file.
 
-## ارائه‌دهنده هوش مصنوعی و پژوهش وب
+## Highlight
 
-وب‌اپ از API مستقل ارائه‌دهندگان مدل استفاده می‌کند؛ اشتراک ChatGPT به‌تنهایی اعتبار یا کلید API برای وب‌اپ ایجاد نمی‌کند. ترتیب انتخاب ارائه‌دهنده در کد فعلی چنین است:
+### 1. Image optimization
 
-۱. موتور محلی دانیال، اگر `DANIAL_LOCAL_AI_URL` و `DANIAL_LOCAL_AI_TOKEN` معتبر و قابل دسترس باشند.
-۲. Groq، اگر `GROQ_API_KEY` ثبت شده باشد.
-۳. SambaNova، اگر `SAMBANOVA_API_KEY` ثبت شده باشد.
-۴. OpenAI، اگر `OPENAI_API_KEY` ثبت شده باشد.
+[BlurHash](https://github.com/woltapp/blurhash) technology (commonly known from Wolt app) optimizes application
+experience and looks while images are still loading. A very useful improvement for use on mobile devices with limited
+internet access and speed.
 
-ترتیب بالا همان ترتیب انتخاب ارائه‌دهنده در کد است؛ اگر موتور محلی انتخاب شود و در زمان درخواست پاسخ ندهد، مسیر فعلی الزاماً به ارائه‌دهنده بعدی failover نمی‌کند. مدل پیش‌فرض OpenAI در کد `gpt-6.2-sol` است؛ مدل را می‌توان با `OPENAI_MODEL` تغییر داد. مدل‌های قابل استفاده تابع دسترسی همان حساب API هستند. در صورت استفاده از OpenAI، فهرست رسمی مدل‌ها و وضعیت آن‌ها را در [مستندات مدل‌های OpenAI](https://developers.openai.com/api/docs/models) بررسی کنید.
+### 2. Dark theme
 
-**نکته مهم:** متغیرهای قدیمی `GEMINI_API_KEY` و `GEMINI_MODEL` در مسیر فعلی گفت‌وگوی دستیار استفاده نمی‌شوند. وجود آن‌ها در Render به معنی فعال بودن Gemini نیست. متغیرهای محرمانه فقط باید در Render Environment ثبت شوند و هرگز در GitHub، کد مرورگر یا متغیرهای `NEXT_PUBLIC_*` قرار نگیرند.
+Theme toggle in footer allows visitors to switch to dark theme when browsing during night. Developer can easily enforce
+a theme, set default theme, or remove the feature all-together.
 
-برای جست‌وجوی حقوقی، مسیر Firecrawl بر اساس نوع پرسش به دامنه رسمی متناظر هدایت می‌شود: نظریات مشورتی ابتدا به `edarehoquqy.eadl.ir`، آرای وحدت رویه به `eadl.ir/vahdatravieh`، آرای مشابه به `ara.jri.ac.ir` و قوانین به `qavanin.ir`. اگر درگاه نظریات مشورتی نتیجه قابل بازیابی ندهد، نمایه نوع ۷۱ در `ara.jri.ac.ir/Law/Index?type=71` فقط برای کشف عنوان و شماره به‌کار می‌رود؛ پیوندهای ثالث یا نمایه، جایگزین متن اصلی نیستند. این هدایت، دسترسی یا بازیابی موفق متن کامل را تضمین نمی‌کند؛ شماره، تاریخ، مرجع و متن هر سند باید در منبع اولیه راستی‌آزمایی شود.
+### 3. Performance, accessibility and SEO
 
-برای جست‌وجوی وب، در صورت ثبت `FIRECRAWL_API_KEY` گزینه جست‌وجوی وب از Firecrawl API v2 استفاده می‌کند. متن پرونده و اسناد انتخاب‌شده برای جست‌وجو ارسال نمی‌شود؛ با این حال، متن صفحات بازیابی‌شده به زمینه مدل افزوده می‌شود. محتوای وب داده غیرقابل اعتماد است و جایگزین مشاهده متن رسمی قانون، رأی یا نظریه مشورتی نیست. پیوند منبع باید مستقیم و قابل بررسی باشد.
+Near-perfect Lighthouse score to ensure great accessibility for people with disabilities, and SEO optimizations to
+ensure search engines can scan the website with ease.
 
-کلید API، هزینه، سهمیه، شرایط نگهداری داده و امکان استفاده از اطلاعات محرمانه باید پیش از بهره‌برداری توسط مدیر دفتر بررسی شود. رایگان بودن یا در دسترس بودن یک ارائه‌دهنده، به‌تنهایی تضمین محرمانگی حرفه‌ای نیست.
+## Useful links
 
-## استقرار Render
+- Blog posts: [src/posts](./src/posts)
+- Blog cover pictures: [static/images/posts](./static/images/posts)
+- Site footer: [src/lib/components/footer/Footer.svelte](./src/lib/components/footer/Footer.svelte)
+- Logo: [static/logo.svg](./static/logo.svg) and [static/favicon.ico](./static/favicon.ico)
+- OG image (preview thumbnail): [static/thumbnail.png](./static/thumbnail.png)
 
-Blueprint در `render.yaml` تعریف شده و برای شاخه `main` تنظیم شده است. متغیرهای محیطی عمومی Supabase باید در تنظیمات سرویس Render نیز ثبت باشند. کلید publishable قابل استفاده در مرورگر است؛ هرگز کلید `service_role` یا secret را در متغیرهای `NEXT_PUBLIC_*` قرار ندهید.
+## Technologies
 
-## داده و محرمانگی
+We use [Svelte](https://svelte.dev/docs/svelte/overview) and [SvelteKit](https://svelte.dev/docs/kit/introduction) as a
+web framework with [TypeScript](https://www.typescriptlang.org/) codebase.
 
-- پایگاه داده عملیاتی این نسخه: `jwhyeohqolabcbuwhfon` در منطقه اروپای مرکزی.
-- مخزن `case-documents` خصوصی است و سیاست Storage مسیر فایل را به شناسه دفتر محدود می‌کند.
-- دسترسی واقعی به داده‌ها علاوه بر رابط کاربری در RLS کنترل می‌شود.
-- داده پرونده یا موکل ساختگی در سامانه تولید نشده است.
-- پیش از بارگذاری اسناد واقعی، مجوز کاربران، سیاست‌های دفتر و تنظیمات احراز هویت باید مطابق سیاست داخلی دفتر بازبینی شوند.
+CSS framework [TailwindCSS](https://tailwindcss.com/) is used for all styling needs.
 
-## محدودیت‌های فعلی
+## Tips and tricks
 
-این نسخه هسته عملیاتی ثبت و مدیریت داده‌ها را فراهم می‌کند. دعوت و مدیریت نوشتاری اعضا، اتصال خودکار به ثنا/عدل‌ایران و دریافت خودکار ابلاغیه‌ها هنوز در این وب‌اپلیکیشن پیاده‌سازی نشده‌اند. دستیار هوشمند با ثبت کلید محرمانه Gemini یا OpenAI در Render فعال می‌شود. پژوهش حقوقی در این نسخه بر ثبت و نگهداری منابع استوار است؛ وجود پیوند منبع به‌تنهایی به معنای تأیید محتوای آن نیست.
+- Blog content supports [Markdown](https://www.markdownguide.org/) syntax
+- Never use images with resolution greater than 1080p
+- Before production use, connect to analytics tool such as [Plausible](https://plausible.io/)
+  or [Google Analytics](https://marketingplatform.google.com/about/analytics/)
+
+## Local development
+
+1. Install dependencies with `npm install` (or `pnpm install` or `yarn`)
+2. Start a development server with `npm run dev` (or `pnpm dev` or `yarn dev`)
+3. Visit [localhost:5173](http://localhost:5173/)
+
+## Deploy to production
+
+When used with Appwrite, all changes to `main` branch are automatically deployed to production.
+
+Otherwise, use `npm run build` (or `pnpm build` or `yarn build`), and deploy as Node.js server with build folder as
+`./build`.
