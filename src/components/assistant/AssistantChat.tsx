@@ -248,6 +248,12 @@ export default function AssistantChat() {
           </details>
         </section>
 
+        {(caseId || useSlackContext || useWebSearch) && (
+          <div className="assistant-active-context-note">
+            <ShieldCheck size={15} />
+            <span>زمینه پردازش فعال است. اطلاعات انتخاب‌شده ممکن است برای تولید پاسخ به سرویس‌های پیکربندی‌شده ارسال شود.</span>
+          </div>
+        )}
         <section className="assistant-transcript" aria-live="polite">
           {loading ? (
             <div className="assistant-welcome"><LoaderCircle className="animate-spin" size={24} /> در حال آماده‌سازی فضای گفتگو...</div>
