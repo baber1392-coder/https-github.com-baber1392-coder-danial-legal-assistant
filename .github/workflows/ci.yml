@@ -2,9 +2,9 @@ name: Validate application
 
 on:
   push:
-    branches: ["main", "danial-3.0"]
+    branches: ["main", "danial-3.0", "ui/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "danial-3.0"]
 
 permissions:
   contents: read
