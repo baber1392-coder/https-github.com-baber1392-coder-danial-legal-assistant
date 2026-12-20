@@ -45,10 +45,18 @@ export default async function SystemHealthPage() {
     },
   ];
 
-  const aiProvider = process.env.GROQ_API_KEY ? "Groq" : process.env.GEMINI_API_KEY ? "Gemini" : process.env.OPENAI_API_KEY ? "OpenAI" : null;
+  const aiProvider = process.env.GROQ_API_KEY
+    ? { name: "Groq", model: process.env.GROQ_MODEL || "openai/gpt-oss-120b" }
+    : process.env.SAMBANOVA_API_KEY
+      ? { name: "SambaNova", model: process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct" }
+      : process.env.OPENAI_API_KEY
+        ? { name: "OpenAI", model: process.env.OPENAI_MODEL || "gpt-6.1-sol" }
+        : null;
   checks.push({
     label: "پیکربندی هوش مصنوعی",
-    detail: aiProvider ? "متغیر کلید " + aiProvider + " در محیط سرور موجود است؛ اعتبار و پاسخ واقعی API با این بررسی تأیید نمی‌شود." : "هیچ کلید ارائه‌دهنده هوش مصنوعی در محیط سرور شناسایی نشد.",
+    detail: aiProvider
+      ? "مسیر فعلی کد، " + aiProvider.name + " با مدل " + aiProvider.model + " را انتخاب می‌کند؛ وجود کلید به معنی موفقیت احراز هویت یا تولید پاسخ نیست."
+      : "هیچ کلید ارائه‌دهنده هوش مصنوعی در مسیر فعلی شناسایی نشد.",
     state: aiProvider ? "warn" : "error",
   });
 
