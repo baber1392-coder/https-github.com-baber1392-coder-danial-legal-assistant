@@ -2,12 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Scale, FolderOpen, Users, CalendarClock, FileText, BookOpen, Wallet,
-  Settings, ShieldCheck, ArrowUpLeft, MessageCircle, Activity, ExternalLink, Archive, BellRing
+  Settings, ShieldCheck, ArrowUpLeft, MessageCircle, Activity, ExternalLink, Archive, BellRing, Bot
 } from "lucide-react";
 import { getUserOffice } from "@/lib/supabase/office";
 
 const navigation = [
   { label: "دستیار هوشمند", href: "/dashboard/assistant", icon: MessageCircle },
+  { label: "مرکز مدیریت هوش مصنوعی", href: "/dashboard/ai-center", icon: Bot },
   { label: "پرونده‌ها", href: "/dashboard/cases", icon: FolderOpen },
   { label: "پایش ابلاغیه‌ها", href: "/dashboard/notifications", icon: BellRing },
   { label: "آرشیو گفتگوهای پروژه", href: "/dashboard/project-archive", icon: Archive },
