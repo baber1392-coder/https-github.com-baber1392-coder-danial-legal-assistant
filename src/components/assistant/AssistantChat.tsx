@@ -95,7 +95,71 @@ export default function AssistantChat() {
         if (active) setSlackLoading(false);
       });
 
-    return (
+    return () => { active = false; };
+  }, [useSlackContext, slackChannels.length]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, sending]);
+
+  const newConversation = () => {
+    setConversationId(null);
+    setMessages([]);
+    setDraft("");
+    setError("");
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const message = draft.trim();
+    if (!message || sending) return;
+    setSending(true);
+    setError("");
+    setDraft("");
+    const optimistic: ChatMessage = {
+      id: `local-${Date.now()}`,
+      role: "user",
+      content: message,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, optimistic]);
+    try {
+      const response = await fetch("/api/assistant/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          conversationId,
+          caseId: caseId || null,
+          useWebSearch,
+          useSlackContext,
+          slackChannelId: useSlackContext ? slackChannelId : null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "پاسخ دریافت نشد.");
+      setConversationId(data.conversationId);
+      setMessages((current) => [
+        ...current.filter((item) => item.id !== optimistic.id),
+        optimistic,
+        data.message,
+      ]);
+      setConversations((current) => {
+        const known = current.find((item) => item.id === data.conversationId);
+        const updated: Conversation = {
+          id: data.conversationId,
+          title: known?.title ?? message.replace(/\s+/g, " ").slice(0, 72),
+          updated_at: new Date().toISOString(),
+        };
+        return [updated, ...current.filter((item) => item.id !== data.conversationId)];
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ارتباط برقرار نشد.");
+      setMessages((current) => current.filter((item) => item.id !== optimistic.id));
+      setDraft(message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
     <div className="assistant-layout">
       <aside className="assistant-history">
         <div className="assistant-history-head">
@@ -235,5 +299,5 @@ export default function AssistantChat() {
       </main>
     </div>
   );
-}
+
 }
