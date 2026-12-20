@@ -538,3 +538,87 @@ tr:hover td { background:#fbfaf7; }
   text-underline-offset:3px; overflow-wrap:anywhere;
 }
 .assistant-source-link:hover { color:#5f4726; text-decoration-color:currentColor; }
+
+
+/* Reading area: use the page scroll instead of trapping long answers in a short inner pane. */
+@media(min-width:721px) {
+  .assistant-layout {
+    height:auto;
+    min-height:100dvh;
+    overflow:visible;
+    align-items:start;
+  }
+  .assistant-history {
+    position:sticky;
+    top:0;
+    align-self:start;
+    height:100dvh;
+  }
+  .assistant-main {
+    height:auto;
+    min-height:100dvh;
+    overflow:visible;
+  }
+  .assistant-transcript {
+    flex:none;
+    min-height:58vh;
+    overflow:visible;
+    padding-top:24px;
+    padding-bottom:30px;
+  }
+  .assistant-message-list {
+    max-width:1100px;
+    gap:28px;
+    padding-bottom:38px;
+  }
+  .assistant-message-text {
+    font-size:15px;
+    line-height:2.15;
+    padding:18px 21px;
+  }
+  .assistant-composer {
+    position:sticky;
+    bottom:0;
+    z-index:12;
+    margin-top:auto;
+    backdrop-filter:blur(14px);
+  }
+}
+@media(max-width:720px) {
+  .assistant-layout {
+    height:auto;
+    min-height:100dvh;
+    overflow:visible;
+  }
+  .assistant-history {
+    position:relative;
+    top:auto;
+    height:auto;
+  }
+  .assistant-main {
+    height:auto;
+    min-height:calc(100dvh - 90px);
+    flex:none;
+    overflow:visible;
+  }
+  .assistant-transcript {
+    flex:none;
+    min-height:48dvh;
+    overflow:visible;
+    padding-top:14px;
+    padding-bottom:24px;
+  }
+  .assistant-message-list { padding-bottom:30px; }
+  .assistant-message-text {
+    font-size:14px;
+    line-height:2.1;
+    overflow-wrap:anywhere;
+  }
+  .assistant-composer {
+    position:sticky;
+    bottom:0;
+    z-index:12;
+    margin-top:10px;
+    backdrop-filter:blur(14px);
+  }
+}
