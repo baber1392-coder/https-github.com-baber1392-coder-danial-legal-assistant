@@ -522,3 +522,13 @@ tr:hover td { background:#fbfaf7; }
 @media(prefers-reduced-motion:reduce) {
   .assistant-transcript { scroll-behavior:auto; }
 }
+
+.assistant-active-context-note {
+  display:flex; align-items:center; gap:8px; flex:none;
+  padding:8px 11px; border:1px solid #eee3cf; border-radius:10px;
+  background:#fffaf1; color:#80643b; font-size:11px; line-height:1.8;
+}
+.assistant-active-context-note svg { flex:none; }
+@media(max-width:720px) {
+  .assistant-active-context-note { padding:6px 8px; font-size:10px; }
+}
