@@ -532,3 +532,9 @@ tr:hover td { background:#fbfaf7; }
 @media(max-width:720px) {
   .assistant-active-context-note { padding:6px 8px; font-size:10px; }
 }
+
+.assistant-source-link {
+  color:#8a6633; text-decoration:underline; text-decoration-color:#cdb78f;
+  text-underline-offset:3px; overflow-wrap:anywhere;
+}
+.assistant-source-link:hover { color:#5f4726; text-decoration-color:currentColor; }
