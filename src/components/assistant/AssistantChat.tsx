@@ -9,6 +9,16 @@ type CaseOption = { id: string; title: string; case_number: string | null; archi
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 type SlackChannel = { id: string; name: string; isPrivate: boolean; isMember: boolean; memberCount: number | null };
 
+function renderMessageContent(content: string) {
+  const parts = content.split(/(https?:\\/\\/[^\\s<>"،؛]+)/g);
+  return parts.map((part, index) => {
+    if (/^https?:\\/\\//i.test(part)) {
+      return <a key={index} href={part} target="_blank" rel="noopener noreferrer" className="assistant-source-link">{part}</a>;
+    }
+    return <span key={index}>{part}</span>;
+  });
+}
+
 export default function AssistantChat() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [cases, setCases] = useState<CaseOption[]>([]);
@@ -276,7 +286,7 @@ export default function AssistantChat() {
                   <div className="assistant-message-avatar">{item.role === "assistant" ? <Bot size={17} /> : "شما"}</div>
                   <div className="assistant-message-content">
                     <div className="assistant-message-label">{item.role === "assistant" ? "دستیار دانیال" : "شما"}</div>
-                    <div className="assistant-message-text">{item.content}</div>
+                    <div className="assistant-message-text">{renderMessageContent(item.content)}</div>
                   </div>
                 </article>
               ))}
