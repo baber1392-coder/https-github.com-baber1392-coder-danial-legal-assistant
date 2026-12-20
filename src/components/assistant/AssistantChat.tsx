@@ -10,9 +10,9 @@ type ChatMessage = { id: string; role: "user" | "assistant"; content: string; cr
 type SlackChannel = { id: string; name: string; isPrivate: boolean; isMember: boolean; memberCount: number | null };
 
 function renderMessageContent(content: string) {
-  const parts = content.split(/(https?:\\/\\/[^\\s<>"،؛]+)/g);
+  const parts = content.split(/(https?:\/\/[^\s<>"،؛]+)/g);
   return parts.map((part, index) => {
-    if (/^https?:\\/\\//i.test(part)) {
+    if (/^https?:\/\//i.test(part)) {
       return <a key={index} href={part} target="_blank" rel="noopener noreferrer" className="assistant-source-link">{part}</a>;
     }
     return <span key={index}>{part}</span>;
