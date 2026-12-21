@@ -533,7 +533,7 @@ export async function POST(request: NextRequest) {
         { role: "system", content: assistantInstructions + researchInstructions },
         ...input,
       ];
-      const apiResponse = await fetch("https://api.x.ai/v1/chat/completions", {
+      const apiResponse = await fetch("https://api.grok.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Authorization": "Bearer " + (process.env.GROK_API_KEY || process.env.XAI_API_KEY),
