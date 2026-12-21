@@ -3,7 +3,7 @@ import { getUserOffice } from "@/lib/supabase/office";
 
 export const dynamic = "force-dynamic";
 
-type Provider = "groq" | "sambanova" | "openai";
+type Provider = "grok" | "groq" | "sambanova" | "openai";
 
 function getProviderConfig() {
   const providers: Array<{
@@ -14,6 +14,14 @@ function getProviderConfig() {
     endpoint: string;
     key: string;
   }> = [
+    {
+      id: "grok",
+      label: "Grok (xAI)",
+      configured: Boolean(process.env.GROK_API_KEY || process.env.XAI_API_KEY),
+      model: process.env.GROK_MODEL || process.env.XAI_MODEL || "grok-4.7",
+      endpoint: "https://api.x.ai/v1/models",
+      key: process.env.GROK_API_KEY || process.env.XAI_API_KEY || "",
+    },
     {
       id: "groq",
       label: "Groq",
@@ -49,7 +57,7 @@ function getProviderConfig() {
     providers: providers.map(({ id, label, configured, model }) => ({ id, label, configured, model })),
     activeProvider: active ? { id: active.id, label: active.label, model: active.model } : null,
     fallbackProviders: fallbacks.map(({ id, label, model }) => ({ id, label, model })),
-    selectionOrder: ["Groq", "SambaNova", "OpenAI"],
+    selectionOrder: ["Grok (xAI)", "Groq", "SambaNova", "OpenAI"],
     localModel: {
       integrated: false,
       label: "Qwen / KoboldCpp محلی",
@@ -86,11 +94,13 @@ export async function POST() {
     }, { status: 200 });
   }
 
-  const provider = active.id === "groq"
-    ? { endpoint: "https://api.groq.com/openai/v1/models", key: process.env.GROQ_API_KEY || "" }
-    : active.id === "sambanova"
-      ? { endpoint: "https://api.sambanova.ai/v1/models", key: process.env.SAMBANOVA_API_KEY || "" }
-      : { endpoint: "https://api.openai.com/v1/models", key: process.env.OPENAI_API_KEY || "" };
+  const provider = active.id === "grok"
+    ? { endpoint: "https://api.x.ai/v1/models", key: process.env.GROK_API_KEY || process.env.XAI_API_KEY || "" }
+    : active.id === "groq"
+      ? { endpoint: "https://api.groq.com/openai/v1/models", key: process.env.GROQ_API_KEY || "" }
+      : active.id === "sambanova"
+        ? { endpoint: "https://api.sambanova.ai/v1/models", key: process.env.SAMBANOVA_API_KEY || "" }
+        : { endpoint: "https://api.openai.com/v1/models", key: process.env.OPENAI_API_KEY || "" };
 
   const started = Date.now();
   try {
