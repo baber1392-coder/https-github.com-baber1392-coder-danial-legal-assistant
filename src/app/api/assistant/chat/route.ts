@@ -206,11 +206,11 @@ export async function POST(request: NextRequest) {
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
-  // Gemini is disabled. Prefer Groq, then SambaNova, then OpenAI.
-  const provider = process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  // Grok is the preferred provider. Keep Groq, SambaNova and OpenAI as explicit fallbacks.
+  const provider = (process.env.GROK_API_KEY || process.env.XAI_API_KEY) ? "grok" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
   if (!provider) {
     return NextResponse.json(
-      { error: "مدل هوش مصنوعی پیکربندی نشده است. مدیر سامانه باید یکی از کلیدهای OPENAI_API_KEY، GROQ_API_KEY یا SAMBANOVA_API_KEY را در Environment سرویس Render ثبت کند." },
+      { error: "مدل هوش مصنوعی پیکربندی نشده است. مدیر سامانه باید GROK_API_KEY (یا XAI_API_KEY) را در اولویت و در صورت نیاز یکی از کلیدهای جایگزین را در Environment سرویس Render ثبت کند." },
       { status: 503 }
     );
   }
@@ -461,11 +461,13 @@ export async function POST(request: NextRequest) {
     content: item.content,
   }));
 
-  const model = provider === "sambanova"
-    ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-    : provider === "groq"
-      ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-      : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
+  const model = provider === "grok"
+    ? (process.env.GROK_MODEL || process.env.XAI_MODEL || "grok-4.7")
+    : provider === "sambanova"
+      ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
+      : provider === "groq"
+        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
+        : (process.env.OPENAI_MODEL || "gpt-6.1-sol");
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -522,6 +524,36 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "حساب SambaNova برای این درخواست اعتبار یا روش پرداخت فعال ندارد." }, { status: 502 });
         }
         return NextResponse.json({ error: "سرویس SambaNova درخواست را نپذیرفت." }, { status: 502 });
+      }
+      assistantText = typeof result.choices?.[0]?.message?.content === "string"
+        ? result.choices[0].message.content.trim()
+        : "";
+    } else if (provider === "grok") {
+      const messages = [
+        { role: "system", content: assistantInstructions + researchInstructions },
+        ...input,
+      ];
+      const apiResponse = await fetch("https://api.grok.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + (process.env.GROK_API_KEY || process.env.XAI_API_KEY),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2000, stream: false }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(90000),
+      });
+      const result = await apiResponse.json();
+      if (!apiResponse.ok) {
+        const apiMessage = typeof result?.error?.message === "string" ? result.error.message : "xAI API error";
+        console.error("Grok API request failed", { status: apiResponse.status, message: apiMessage });
+        if (apiResponse.status === 429) {
+          return NextResponse.json({ error: "محدودیت نرخ یا اعتبار API گروک اعمال شده است. اعتبار و سقف درخواست حساب xAI بررسی شود." }, { status: 429 });
+        }
+        if (apiResponse.status === 401 || apiResponse.status === 403) {
+          return NextResponse.json({ error: "کلید یا دسترسی API گروک معتبر نیست. تنظیم کلید و دسترسی مدل در xAI بررسی شود." }, { status: 502 });
+        }
+        return NextResponse.json({ error: "سرویس Grok درخواست را نپذیرفت. وضعیت API و دسترسی مدل بررسی شود." }, { status: 502 });
       }
       assistantText = typeof result.choices?.[0]?.message?.content === "string"
         ? result.choices[0].message.content.trim()
