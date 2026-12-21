@@ -19,7 +19,7 @@ function getProviderConfig() {
       label: "Grok (xAI)",
       configured: Boolean(process.env.GROK_API_KEY || process.env.XAI_API_KEY),
       model: process.env.GROK_MODEL || process.env.XAI_MODEL || "grok-4.7",
-      endpoint: "https://api.x.ai/v1/models",
+      endpoint: "https://api.grok.com/v1/models",
       key: process.env.GROK_API_KEY || process.env.XAI_API_KEY || "",
     },
     {
@@ -95,7 +95,7 @@ export async function POST() {
   }
 
   const provider = active.id === "grok"
-    ? { endpoint: "https://api.x.ai/v1/models", key: process.env.GROK_API_KEY || process.env.XAI_API_KEY || "" }
+    ? { endpoint: "https://api.grok.com/v1/models", key: process.env.GROK_API_KEY || process.env.XAI_API_KEY || "" }
     : active.id === "groq"
       ? { endpoint: "https://api.groq.com/openai/v1/models", key: process.env.GROQ_API_KEY || "" }
       : active.id === "sambanova"
