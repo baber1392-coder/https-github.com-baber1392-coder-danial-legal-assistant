@@ -38,7 +38,7 @@ npm start
 
 ## ارائه‌دهنده هوش مصنوعی Grok (xAI)
 
-- ارائه‌دهنده اصلی دستیار، Grok از شرکت xAI است. مسیر API سازگار با Chat Completions در `https://api.x.ai/v1/chat/completions` استفاده می‌شود.
+- ارائه‌دهنده اصلی دستیار، Grok از شرکت xAI است. مسیر API سازگار با Chat Completions در `https://api.grok.com/v1/chat/completions` استفاده می‌شود.
 - کلید API را در Render Environment با نام `GROK_API_KEY` ثبت کنید؛ نام جایگزین `XAI_API_KEY` نیز پشتیبانی می‌شود. کلید فقط در سمت سرور خوانده می‌شود و نباید در GitHub، مرورگر یا فایل‌های عمومی قرار گیرد.
 - مدل پیش‌فرض `grok-4.7` است. در صورت نیاز می‌توان `GROK_MODEL` یا `XAI_MODEL` را در Render تنظیم کرد.
 - ترتیب انتخاب خودکار در کد: Grok (xAI)، سپس Groq، سپس SambaNova و در نهایت OpenAI. اولین ارائه‌دهنده دارای کلید انتخاب می‌شود؛ خطای API ارائه‌دهنده فعال به‌طور خودکار به معنی جابه‌جایی به ارائه‌دهنده بعدی نیست.
