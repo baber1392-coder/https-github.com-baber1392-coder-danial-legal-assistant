@@ -115,7 +115,7 @@ export default function SlackIntegration() {
         {!loading && !status?.appConfigured && (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
             <p>تنظیمات زیر در محیط اجرایی خالی یا تنظیم‌نشده تشخیص داده شده‌اند:</p>
-            <ul className="list-disc pr-6 my-2">{(status?.missingConfiguration ?? []).map((name) => <li key={name}><code>{name}</code></li>)}</ul>
+            <p className="font-semibold my-2">{(status?.missingConfiguration || []).join("، ") || "جزئیات تنظیمات در دسترس نیست"}</p>
             <p>در صورت نیاز، برنامه را از روی <a className="underline font-semibold" href="https://github.com/baber1392-coder/https-github.com-baber1392-coder-danial-legal-assistant/blob/main/config/slack-app-manifest.json" target="_blank" rel="noreferrer">مانیفست آماده برنامه</a> در Slack API بسازید و در Workspace نصب کنید. مقدار Client ID و Client Secret باید از همان برنامه برداشته شود. کلید رمزنگاری را فقط در Render نگه دارید و آن را با کلید قبلی جایگزین نکنید، مگر آنکه مطمئن باشید هیچ توکن ذخیره‌شده‌ای به آن وابسته نیست. Redirect URL باید دقیقاً با نشانی ثبت‌شده در تنظیمات OAuth برنامه Slack یکسان باشد. هیچ secretی را در چت یا کد عمومی قرار ندهید.
           </div>
         )}
