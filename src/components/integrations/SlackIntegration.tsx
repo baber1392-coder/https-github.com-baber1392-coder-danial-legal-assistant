@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, CircleAlert, RefreshCw, Link2, Unplug, ListChecks, LoaderCircle } from "lucide-react";
 
 type Channel = { id: string; name: string; isMember: boolean; isPrivate: boolean; memberCount: number | null };
-type Status = { connected: boolean; teamName: string | null; installedAt: string | null; appConfigured: boolean; scopes: string[] };
+type Status = { connected: boolean; teamName: string | null; installedAt: string | null; appConfigured: boolean; scopes: string[]; missingConfiguration?: string[]; redirectUri?: string | null };
 const statusText: Record<string, string> = {
   connected: "اتصال Slack با موفقیت برقرار شد.",
   cancelled: "فرایند اتصال لغو شد.",
@@ -114,7 +114,9 @@ export default function SlackIntegration() {
         </div>
         {!loading && !status?.appConfigured && (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-            برای تکمیل نصب، یک Slack App از روی <a className="underline font-semibold" href="https://github.com/baber1392-coder/https-github.com-baber1392-coder-danial-legal-assistant/blob/main/config/slack-app-manifest.json" target="_blank" rel="noreferrer">مانیفست آماده برنامه</a> بسازید و آن را در Workspace نصب کنید. سپس فقط دو مقدار SLACK_CLIENT_ID و SLACK_CLIENT_SECRET را در Environment سرویس Render ثبت کنید. کلید رمزنگاری و نشانی بازگشت OAuth قبلاً در Render تنظیم شده‌اند. آدرس Redirect باید دقیقاً https://danial-legal-assistant.onrender.com/api/integrations/slack/callback باشد. هیچ‌یک از این مقادیر را در چت یا کد عمومی قرار ندهید.
+            <p>تنظیمات زیر در محیط اجرایی خالی یا تنظیم‌نشده تشخیص داده شده‌اند:</p>
+            <ul className="list-disc pr-6 my-2">{(status?.missingConfiguration ?? []).map((name) => <li key={name}><code>{name}</code></li>)}</ul>
+            <p>در صورت نیاز، برنامه را از روی <a className="underline font-semibold" href="https://github.com/baber1392-coder/https-github.com-baber1392-coder-danial-legal-assistant/blob/main/config/slack-app-manifest.json" target="_blank" rel="noreferrer">مانیفست آماده برنامه</a> در Slack API بسازید و در Workspace نصب کنید. مقدار Client ID و Client Secret باید از همان برنامه برداشته شود. کلید رمزنگاری را فقط در Render نگه دارید و آن را با کلید قبلی جایگزین نکنید، مگر آنکه مطمئن باشید هیچ توکن ذخیره‌شده‌ای به آن وابسته نیست. Redirect URL باید دقیقاً با نشانی ثبت‌شده در تنظیمات OAuth برنامه Slack یکسان باشد. هیچ secretی را در چت یا کد عمومی قرار ندهید.
           </div>
         )}
         {status?.connected && <div className="mt-3 text-xs text-slate-500">مجوزهای ثبت‌شده: {status.scopes.join("، ") || "اطلاعاتی ثبت نشده است"}</div>}
