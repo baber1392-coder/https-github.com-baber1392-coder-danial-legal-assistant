@@ -272,7 +272,7 @@ export async function POST(request: NextRequest) {
   } catch {
     localAiBaseUrl = "";
   }
-  const provider = process.env.GROQ_API_KEY ? "groq" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  const provider = process.env.GROK_API_KEY ? "grok" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.GROQ_API_KEY ? "groq" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
@@ -530,9 +530,11 @@ export async function POST(request: NextRequest) {
     ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-7B-Instruct")
     : provider === "sambanova"
       ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-      : provider === "groq"
-        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-        : (process.env.OPENAI_MODEL || "gpt-6.2-sol");
+      : provider === "grok"
+        ? (process.env.GROK_MODEL || "grok-4.7")
+        : provider === "groq"
+          ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
+          : (process.env.OPENAI_MODEL || "gpt-6.2-sol");
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -585,6 +587,44 @@ export async function POST(request: NextRequest) {
       assistantText = typeof result?.choices?.[0]?.message?.content === "string"
         ? result.choices[0].message.content.trim()
         : "";
+    } else if (provider === "grok") {
+      // xAI's Responses API is preferred for new Grok integrations.
+      const payload: Record<string, unknown> = {
+        model,
+        instructions: assistantInstructions + researchInstructions,
+        input,
+        store: false,
+        max_output_tokens: 4000,
+      };
+      const apiResponse = await fetch("https://api.x.ai/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.GROK_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        signal: AbortSignal.timeout(120000),
+      });
+      const result = await apiResponse.json().catch(() => ({}));
+      if (!apiResponse.ok) {
+        const apiMessage = typeof result?.error?.message === "string" ? result.error.message : "xAI API error";
+        console.error("Grok API request failed", { status: apiResponse.status, message: apiMessage });
+        if (apiResponse.status === 429) {
+          return NextResponse.json({ error: "محدودیت نرخ یا سهمیه حساب Grok اعمال شده است؛ وضعیت اعتبار و محدودیت درخواست بررسی شود." }, { status: 429 });
+        }
+        if (apiResponse.status === 401 || apiResponse.status === 403) {
+          return NextResponse.json({ error: "کلید یا مجوز اتصال Grok معتبر نیست؛ تنظیمات امن سرور بررسی شود." }, { status: 502 });
+        }
+        return NextResponse.json({ error: "سرویس Grok درخواست را نپذیرفت." }, { status: 502 });
+      }
+      assistantText = (result.output ?? [])
+        .filter((item: { type?: string }) => item.type === "message")
+        .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? [])
+        .filter((item: { type?: string }) => item.type === "output_text")
+        .map((item: { text?: string }) => item.text ?? "")
+        .join("\n")
+        .trim();
     } else if (provider === "sambanova") {
       const messages = [
         { role: "system", content: assistantInstructions + researchInstructions },
@@ -675,7 +715,7 @@ export async function POST(request: NextRequest) {
         console.error("OpenAI API request failed", { status: apiResponse.status, message: apiMessage });
         if (apiResponse.status === 429 && /no credits remaining|insufficient_quota|credit_balance_exhausted/i.test(apiMessage)) {
           return NextResponse.json(
-            { error: "اعتبار API حساب OpenAI تمام شده است. کلید Groq یا SambaNova را در تنظیمات سرور بررسی کنید." },
+            { error: "اعتبار API حساب OpenAI تمام شده است. کلید Grok، Groq یا SambaNova را در تنظیمات سرور بررسی کنید." },
             { status: 429 }
           );
         }
