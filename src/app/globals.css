@@ -275,3 +275,35 @@ tr:hover td { background:#fbfaf7; }
   .assistant-main { gap:11px; }
 }
 
+
+
+/* Accessibility + visual clarity refresh: private office dashboard */
+.main { color:#172b43; }
+.main h1 { color:#14263d; font-size:clamp(25px,2.1vw,32px); font-weight:800; line-height:1.45; }
+.main h2 { color:#1b3049; font-weight:800; }
+.main h3 { color:#203750; }
+.main p, .main .muted { color:#52657b; }
+.main .text-slate-400 { color:#64748b !important; }
+.main .text-slate-500 { color:#586b81 !important; }
+.main .text-slate-600 { color:#465b72 !important; }
+.main .stat-label { color:#435a72; font-weight:700; font-size:13px; }
+.main .stat-grid .text-xs { color:#586b81 !important; font-size:12px; line-height:1.9; }
+.main .feature p { color:#586b81 !important; font-size:12px; line-height:1.95; }
+.main .section-head .pill { color:#344c65; background:#eaf0f5; border-color:#d8e1ea; font-weight:700; }
+.main .pill { color:#344c65; }
+.main .card { box-shadow:0 7px 22px rgba(20,38,61,.055),0 1px 3px rgba(20,38,61,.035); }
+.main .card:hover { box-shadow:0 16px 34px rgba(20,38,61,.105); }
+.main .stat-value { color:#102b49; font-variant-numeric:tabular-nums; }
+.main .feature-icon { color:#785a2e; background:linear-gradient(145deg,#fbf6ed,#eee2cd); border-color:#e6d7bd; }
+.main .topbar { align-items:flex-start; }
+.main .topbar .eyebrow { color:#8b642e; font-weight:800; }
+.main .topbar .muted { color:#52657b !important; font-size:13px; }
+.main .card a, .main a:not(.btn) { text-decoration-thickness:1px; text-underline-offset:3px; }
+.main .btn.secondary { color:#203750; background:#edf2f6; border-color:#d7e0e9; }
+.main footer { color:#64748b !important; }
+@media(max-width:720px) {
+  .main h1 { font-size:24px; }
+  .main .topbar { gap:12px; }
+  .main .stat-label { font-size:12px; }
+  .main .stat-grid .text-xs { font-size:11px; }
+}
