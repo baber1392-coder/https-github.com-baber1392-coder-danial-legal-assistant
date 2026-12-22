@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { pingAppwrite } from "@/lib/appwrite";
 
 type Status = "checking" | "connected" | "error";
 
@@ -11,14 +10,22 @@ export default function AppwriteConnectionStatus() {
   useEffect(() => {
     let active = true;
 
-    pingAppwrite()
-      .then(() => {
+    fetch("/api/integrations/appwrite/status", {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    })
+      .then(async (response) => {
+        const result = await response.json() as { status?: string; message?: string };
+        if (!response.ok || result.status !== "connected") {
+          throw new Error(result.message || "Appwrite connection check failed.");
+        }
         if (active) setStatus("connected");
-        console.info("[Appwrite] Connection successful.");
+        console.info("[Appwrite] Project connection successful.");
       })
       .catch((error: unknown) => {
         if (active) setStatus("error");
-        console.error("[Appwrite] Connection failed:", error);
+        console.error("[Appwrite] Project connection failed:", error);
       });
 
     return () => {
