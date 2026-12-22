@@ -31,7 +31,7 @@ export default function AssistantChat() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLElement>(null);
 
   const loadIndex = useCallback(async () => {
     setLoading(true);
@@ -79,7 +79,11 @@ export default function AssistantChat() {
       .catch(() => { if (active) setSlackChannels([]); });
     return () => { active = false; };
   }, []);
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, sending]);
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (!transcript) return;
+    transcript.scrollTo({ top: transcript.scrollHeight, behavior: "smooth" });
+  }, [messages, sending]);
 
   const newConversation = () => {
     setConversationId(null);
@@ -223,7 +227,7 @@ export default function AssistantChat() {
           </div>
         )}
 
-        <section className="assistant-transcript" aria-live="polite">
+        <section ref={transcriptRef} className="assistant-transcript" aria-live="polite">
           {loading ? (
             <div className="assistant-welcome"><LoaderCircle className="animate-spin" size={24} /> در حال بارگذاری گفتگوها...</div>
           ) : messages.length === 0 ? (
@@ -249,7 +253,6 @@ export default function AssistantChat() {
                 </article>
               ))}
               {sending && <div className="assistant-thinking"><LoaderCircle size={17} className="animate-spin" /> در حال دریافت پاسخ...</div>}
-              <div ref={bottomRef} />
             </div>
           )}
         </section>
