@@ -27,30 +27,34 @@ function splitText(text: string, limit = 10000) {
   return chunks;
 }
 
+function jsonError(status: number, code: string, error: string, extra: Record<string, unknown> = {}) {
+  return NextResponse.json({ ok: false, code, error, ...extra }, { status });
+}
+
 export async function POST(request: Request) {
   let context: Awaited<ReturnType<typeof requireOffice>>;
   try {
     context = await requireOffice();
   } catch {
-    return NextResponse.json({ error: "احراز هویت یا دسترسی دفتر معتبر نیست." }, { status: 401 });
+    return jsonError(401, "unauthorized", "احراز هویت یا دسترسی دفتر معتبر نیست.");
   }
   const { supabase, office, role } = context;
   if (!["owner", "admin", "lawyer"].includes(String(role))) {
-    return NextResponse.json({ error: "برای اجرای OCR این سند، نقش ویرایش اسناد لازم است." }, { status: 403 });
+    return jsonError(403, "forbidden_role", "برای اجرای OCR این سند، نقش ویرایش اسناد لازم است.");
   }
 
   const workerUrl = process.env.OCR_WORKER_URL;
   const workerToken = process.env.OCR_WORKER_TOKEN;
   if (!workerUrl || !workerToken) {
-    return NextResponse.json({ error: "سرویس OCR به وب‌اپ متصل نشده است." }, { status: 503 });
+    return jsonError(503, "ocr_not_configured", "سرویس OCR به وب‌اپ متصل نشده است. متغیرهای OCR_WORKER_URL و OCR_WORKER_TOKEN را در Render تنظیم کنید.");
   }
 
   let body: { document_id?: string };
   try { body = await request.json(); }
-  catch { return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 400 }); }
+  catch { return jsonError(400, "invalid_json", "درخواست نامعتبر است."); }
   const documentId = String(body.document_id ?? "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(documentId)) {
-    return NextResponse.json({ error: "شناسه سند معتبر نیست." }, { status: 400 });
+    return jsonError(400, "invalid_document_id", "شناسه سند معتبر نیست.");
   }
 
   const { data: document, error: readError } = await supabase
@@ -60,34 +64,38 @@ export async function POST(request: Request) {
     .eq("office_id", office.id)
     .maybeSingle();
   if (readError || !document) {
-    return NextResponse.json({ error: "سند در محدوده دسترسی این دفتر پیدا نشد." }, { status: 404 });
+    return jsonError(404, "document_not_found", "سند در محدوده دسترسی این دفتر پیدا نشد.");
   }
   if (!document.case_id || !document.storage_path) {
-    return NextResponse.json({ error: "سند فاقد پرونده یا مسیر ذخیره‌سازی معتبر است." }, { status: 422 });
+    return jsonError(422, "document_incomplete", "سند فاقد پرونده یا مسیر ذخیره‌سازی معتبر است.");
   }
   if (!/^application\/pdf$|^image\//i.test(String(document.content_type))) {
-    return NextResponse.json({ error: "قالب فعلاً برای OCR تصویر یا PDF نیست؛ سند دست‌نخورده باقی ماند." }, { status: 415 });
+    return jsonError(415, "unsupported_type", "قالب فعلاً برای OCR تصویر یا PDF نیست؛ سند دست‌نخورده باقی ماند.");
+  }
+
+  if (document.extraction_status === "processing") {
+    return jsonError(409, "already_processing", "همین سند در حال پردازش OCR است. چند لحظه بعد دوباره تلاش کنید.");
   }
 
   const { data: blob, error: downloadError } = await supabase.storage
     .from("case-documents").download(document.storage_path);
   if (downloadError || !blob) {
-    return NextResponse.json({ error: "دریافت باینری سند از مخزن خصوصی ناموفق بود." }, { status: 502 });
+    return jsonError(502, "storage_download_failed", "دریافت باینری سند از مخزن خصوصی ناموفق بود.");
   }
   const bytes = Buffer.from(await blob.arrayBuffer());
   if (!bytes.length || bytes.length > 50 * 1024 * 1024) {
-    return NextResponse.json({ error: "اندازه باینری سند خارج از محدوده مجاز است." }, { status: 413 });
+    return jsonError(413, "invalid_size", "اندازه باینری سند خارج از محدوده مجاز است.");
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   if (document.extraction_status === "completed" && document.checksum_sha256 === sha256) {
-    return NextResponse.json({ status: "completed", unchanged: true, document_id: documentId });
+    return NextResponse.json({ ok: true, status: "completed", unchanged: true, document_id: documentId });
   }
 
   const { error: processingError } = await supabase.from("case_documents")
     .update({ extraction_status: "processing" })
     .eq("id", documentId).eq("office_id", office.id);
   if (processingError) {
-    return NextResponse.json({ error: "ثبت وضعیت پردازش مجاز نبود: " + processingError.message }, { status: 403 });
+    return jsonError(403, "status_update_denied", "ثبت وضعیت پردازش مجاز نبود: " + processingError.message);
   }
 
   try {
@@ -101,7 +109,16 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(110000),
       cache: "no-store",
     });
-    if (!response.ok) throw new Error("OCR worker HTTP " + response.status);
+    if (!response.ok) {
+      let detail = "OCR worker HTTP " + response.status;
+      try {
+        const errBody = await response.json() as { detail?: string; error?: string };
+        detail = String(errBody.detail ?? errBody.error ?? detail);
+      } catch {
+        // ignore non-json error body
+      }
+      throw new Error(detail);
+    }
     const result = await response.json() as {
       status?: string; raw_text?: string; normalized_text?: string;
       pages?: number; confidence?: number | null; engine?: string;
@@ -113,7 +130,13 @@ export async function POST(request: Request) {
         extraction_status: "failed", checksum_sha256: sha256,
         extraction_engine: String(result.engine ?? "tesseract+ocrmypdf"),
       }).eq("id", documentId).eq("office_id", office.id);
-      return NextResponse.json({ status: "failed", reason: "OCR متن قابل اتکایی استخراج نکرد؛ کنترل دستی لازم است." }, { status: 422 });
+      return NextResponse.json({
+        ok: false,
+        code: "empty_ocr_text",
+        status: "failed",
+        reason: "OCR متن قابل اتکایی استخراج نکرد؛ کنترل دستی لازم است.",
+        document_id: documentId,
+      }, { status: 422 });
     }
 
     const { error: saveError } = await supabase.from("case_documents").update({
@@ -141,12 +164,18 @@ export async function POST(request: Request) {
       if (chunkError) throw new Error("ثبت قطعه‌های متن OCR ناموفق بود.");
     }
     return NextResponse.json({
-      status: "completed", document_id: documentId, pages: result.pages ?? null,
-      characters: normalized.length, chunks: chunks.length, confidence: result.confidence ?? null,
+      ok: true,
+      status: "completed",
+      document_id: documentId,
+      pages: result.pages ?? null,
+      characters: normalized.length,
+      chunks: chunks.length,
+      confidence: result.confidence ?? null,
     });
   } catch (error) {
     await supabase.from("case_documents").update({ extraction_status: "failed" })
       .eq("id", documentId).eq("office_id", office.id);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "پردازش OCR ناموفق بود." }, { status: 502 });
+    const message = error instanceof Error ? error.message : "پردازش OCR ناموفق بود.";
+    return jsonError(502, "ocr_failed", message, { document_id: documentId, status: "failed" });
   }
 }
