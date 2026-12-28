@@ -49,7 +49,7 @@ export default function LoginPage() {
         <div className="relative my-10 lg:my-0 max-w-2xl">
           <p className="text-[#f0c66b] mb-4 text-base sm:text-lg font-extrabold">سامانه مدیریت دفتر وکالت</p>
           <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] leading-[1.65] font-black tracking-tight">
-            نظم در پرونده‌ها،<br />دقت در روند رسیدگی،<br />امنیت در اطلاعات.
+            سامانه‌ی اختصاصی و<br />هوشمند دستیار وکالت
           </h1>
           <div className="mt-5 h-1 w-28 rounded-full bg-gradient-to-l from-[#f3d17e] to-[#b88427]" />
           <p className="text-slate-100 mt-5 leading-8 text-base sm:text-lg font-medium">محیط کاری خصوصی برای مدیریت پرونده‌ها و گردش کار حقوقی.</p>
