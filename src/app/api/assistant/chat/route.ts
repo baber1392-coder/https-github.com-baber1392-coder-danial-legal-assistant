@@ -256,6 +256,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const requestStartedAt = Date.now();
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
@@ -541,6 +542,8 @@ export async function POST(request: NextRequest) {
       "\n\nدر پاسخ فقط از منابع واقعاً مرتبط استفاده کن. ادعاهای مبتنی بر وب را با پیوند مستقیم به URL منبع ارجاع بده. تاریخ و مرجع انتشار را در صورت وجود بررسی کن. نبود نتیجه را به‌معنای نبود قانون یا رأی تلقی نکن."
     : "";
 
+  const modelStartedAt = Date.now();
+  let modelDurationMs = 0;
   try {
     if (provider === "grok") {
       const apiResponse = await fetch("https://api.x.ai/v1/responses", {
