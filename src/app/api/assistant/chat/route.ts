@@ -249,8 +249,19 @@ export async function GET(request: NextRequest) {
     }));
   }
 
+  const assistantConfig = getAssistantRuntimeConfig();
   return NextResponse.json(
-    { conversations, cases: casesResult.data ?? [], messages: initialMessages },
+    {
+      conversations,
+      cases: casesResult.data ?? [],
+      messages: initialMessages,
+      assistantStatus: {
+        provider: assistantConfig.provider,
+        model: assistantConfig.model,
+        providerConfigured: Boolean(assistantConfig.provider),
+        configuredProviders: assistantConfig.configuredProviders,
+      },
+    },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -565,6 +576,7 @@ export async function POST(request: NextRequest) {
           instructions: assistantInstructions + researchInstructions,
           input,
           store: false,
+          temperature: 0.2,
           max_output_tokens: 2000,
         }),
         cache: "no-store",

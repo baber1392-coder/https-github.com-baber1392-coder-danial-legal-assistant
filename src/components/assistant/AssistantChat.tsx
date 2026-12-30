@@ -45,6 +45,7 @@ export default function AssistantChat() {
       if (!response.ok) throw new Error(data.error || "دریافت اطلاعات گفتگو ممکن نشد.");
       setConversations(data.conversations ?? []);
       setCases(data.cases ?? []);
+      setAssistantStatus(data.assistantStatus ?? null);
       if (data.conversations?.length) {
         const first = data.conversations[0];
         setConversationId(first.id);
@@ -74,15 +75,6 @@ export default function AssistantChat() {
   };
 
   useEffect(() => { void loadIndex(); }, [loadIndex]);
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/assistant/status", { cache: "no-store" })
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((data) => { if (active && data) setAssistantStatus(data); })
-      .catch(() => { if (active) setAssistantStatus(null); });
-    return () => { active = false; };
-  }, []);
-
   useEffect(() => {
     if (!useSlackContext || slackLoaded) return;
     let active = true;
