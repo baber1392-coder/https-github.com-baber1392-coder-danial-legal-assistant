@@ -260,6 +260,7 @@ export async function GET(request: NextRequest) {
         model: assistantConfig.model,
         providerConfigured: Boolean(assistantConfig.provider),
         configuredProviders: assistantConfig.configuredProviders,
+        checkedAt: new Date().toISOString(),
       },
     },
     { headers: { "Cache-Control": "no-store" } }
