@@ -24,7 +24,7 @@ export default function LoginPage() {
         const canonical = rawIdentifier.replace(/[\s\u200c\u200d]+/g, "");
         const bytes = new TextEncoder().encode(canonical);
         const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-        loginEmail = \`u-\${hex}@members.danial-legal.app\`;
+        loginEmail = "u-" + hex + "@members.danial-legal.app";
       }
       const { error: signInError } = await createClient().auth.signInWithPassword({ email: loginEmail, password });
       if (signInError) throw new Error("ورود انجام نشد. نام کاربری و گذرواژه را بررسی کنید.");
