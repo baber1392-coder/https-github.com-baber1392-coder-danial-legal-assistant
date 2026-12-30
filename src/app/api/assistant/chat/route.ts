@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSlackToken, getSlackIntegration, slackApi } from "@/lib/slack";
+import { getAssistantRuntimeConfig } from "@/lib/assistant/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -258,21 +259,8 @@ export async function POST(request: NextRequest) {
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
-  // Prefer Danial's self-hosted model when its HTTPS endpoint and shared token are configured.
-  const localAiToken = process.env.DANIAL_LOCAL_AI_TOKEN?.trim() || "";
-  let localAiBaseUrl = "";
-  try {
-    const configuredUrl = process.env.DANIAL_LOCAL_AI_URL?.trim();
-    if (configuredUrl) {
-      const parsedUrl = new URL(configuredUrl);
-      if (parsedUrl.protocol === "https:" || parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1") {
-        localAiBaseUrl = parsedUrl.toString().replace(/\/$/, "");
-      }
-    }
-  } catch {
-    localAiBaseUrl = "";
-  }
-  const provider = process.env.GROQ_API_KEY ? "groq" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  const providerConfig = getAssistantRuntimeConfig();
+  const { provider, localAiToken, localAiBaseUrl } = providerConfig;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
@@ -526,13 +514,7 @@ export async function POST(request: NextRequest) {
     content: item.content,
   }));
 
-  const model = provider === "danial-local"
-    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-7B-Instruct")
-    : provider === "sambanova"
-      ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-      : provider === "groq"
-        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-        : (process.env.OPENAI_MODEL || "gpt-6.2-sol");
+  const model = providerConfig.model ?? "unknown";
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -560,7 +542,42 @@ export async function POST(request: NextRequest) {
     : "";
 
   try {
-    if (provider === "danial-local") {
+    if (provider === "grok") {
+      const apiResponse = await fetch("https://api.x.ai/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.GROK_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          instructions: assistantInstructions + researchInstructions,
+          input,
+          store: false,
+          max_output_tokens: 2000,
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(90000),
+      });
+      const result = await apiResponse.json().catch(() => ({}));
+      if (!apiResponse.ok) {
+        console.error("Grok API request failed", { status: apiResponse.status });
+        if (apiResponse.status === 429) {
+          return NextResponse.json({ error: "محدودیت نرخ یا سهمیه Grok اعمال شده است. کمی بعد دوباره تلاش کنید." }, { status: 429 });
+        }
+        if (apiResponse.status === 401 || apiResponse.status === 403) {
+          return NextResponse.json({ error: "کلید یا دسترسی Grok معتبر نیست. تنظیمات سرور بررسی شود." }, { status: 502 });
+        }
+        return NextResponse.json({ error: "سرویس Grok درخواست را نپذیرفت." }, { status: 502 });
+      }
+      assistantText = (result.output ?? [])
+        .filter((item: { type?: string }) => item.type === "message")
+        .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? [])
+        .filter((item: { type?: string }) => item.type === "output_text")
+        .map((item: { text?: string }) => item.text ?? "")
+        .join("\n")
+        .trim();
+    } else if (provider === "danial-local") {
       const messages = [
         { role: "system", content: assistantInstructions + researchInstructions },
         ...input,
@@ -702,7 +719,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ارتباط با سرویس هوش مصنوعی برقرار نشد. اتصال سرور و تنظیمات API بررسی شود." }, { status: 502 });
   }
 
-  if (webSources.length) {
+  modelDurationMs = Date.now() - modelStartedAt;\n  if (webSources.length) {
     assistantText += "\n\nمنابع وبِ بازیابی‌شده (سرنخ پژوهشی؛ نه تأیید متن کامل یا اعتبار حقوقی):\n" +
       webSources.map((source, index) => `${index + 1}. ${source.sourceType}: ${source.title}\n${source.url}\nوضعیت: ${source.verificationStatus}`).join("\n\n");
   } else if (useWebSearch && firecrawlUsed) {
@@ -735,11 +752,20 @@ export async function POST(request: NextRequest) {
     .eq("office_id", context.officeId)
     .eq("created_by", context.user.id);
 
+  console.info("assistant_request_completed", {
+    provider,
+    model,
+    modelDurationMs,
+    totalDurationMs: Date.now() - requestStartedAt,
+    promptChars: assistantInstructions.length + researchInstructions.length,
+  });
+
   return NextResponse.json({
     conversationId,
     message: savedAssistant,
     model,
     provider,
+    modelDurationMs,
     webSearchUsed: firecrawlUsed || (useWebSearch && provider === "openai" && !process.env.FIRECRAWL_API_KEY),
     firecrawlUsed,
     webSources,
@@ -747,5 +773,10 @@ export async function POST(request: NextRequest) {
     caseContextUsed: Boolean(caseContext),
     archiveContextUsed: Boolean(archiveContext),
     slackContextUsed: Boolean(slackContext),
+  }, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Server-Timing": `model;dur=${modelDurationMs}, total;dur=${Date.now() - requestStartedAt}`,
+    },
   });
 }

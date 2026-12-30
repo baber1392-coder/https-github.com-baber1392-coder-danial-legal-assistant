@@ -8,6 +8,7 @@ type Conversation = { id: string; title: string; updated_at: string };
 type CaseOption = { id: string; title: string; case_number: string | null; archive_number: string | null; status: string };
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string; created_at: string };
 type SlackChannel = { id: string; name: string; isPrivate: boolean; isMember: boolean; memberCount: number | null };
+type AssistantStatus = { provider: string | null; model: string | null; providerConfigured: boolean; configuredProviders: Array<{ provider: string; model: string; label: string }>; checkedAt: string };
 
 function renderMessageText(content: string) {
   return content.split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
@@ -21,6 +22,8 @@ export default function AssistantChat() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [cases, setCases] = useState<CaseOption[]>([]);
   const [slackChannels, setSlackChannels] = useState<SlackChannel[]>([]);
+  const [slackLoaded, setSlackLoaded] = useState(false);
+  const [assistantStatus, setAssistantStatus] = useState<AssistantStatus | null>(null);
   const [slackChannelId, setSlackChannelId] = useState("");
   const [useSlackContext, setUseSlackContext] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -73,12 +76,23 @@ export default function AssistantChat() {
   useEffect(() => { void loadIndex(); }, [loadIndex]);
   useEffect(() => {
     let active = true;
+    void fetch("/api/assistant/status", { cache: "no-store" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((data) => { if (active && data) setAssistantStatus(data); })
+      .catch(() => { if (active) setAssistantStatus(null); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!useSlackContext || slackLoaded) return;
+    let active = true;
+    setSlackLoaded(true);
     void fetch("/api/integrations/slack/channels", { cache: "no-store" })
       .then(async (response) => response.ok ? response.json() : null)
       .then((data) => { if (active) setSlackChannels(data?.channels ?? []); })
       .catch(() => { if (active) setSlackChannels([]); });
     return () => { active = false; };
-  }, []);
+  }, [useSlackContext, slackLoaded]);
   useEffect(() => {
     const transcript = transcriptRef.current;
     if (!transcript) return;
@@ -180,7 +194,16 @@ export default function AssistantChat() {
           </div>
         </header>
 
-        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مدل پاسخ‌گویی از تنظیمات سرور انتخاب می‌شود: ابتدا موتور محلی دانیال و سپس ارائه‌دهندگان پشتیبانِ پیکربندی‌شده. پیام و زمینه انتخابی پرونده یا Slack برای پردازش به مدل منتخب ارسال می‌شود؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
+        <div className="assistant-provider-note">
+          <span className="assistant-provider-dot" />
+          {assistantStatus
+            ? assistantStatus.providerConfigured
+              ? `موتور منتخب: ${assistantStatus.configuredProviders.find((item) => item.provider === assistantStatus.provider)?.label ?? assistantStatus.provider} · مدل: ${assistantStatus.model} · کلید در سرور شناسایی شده است؛ اعتبار و پاسخ واقعی API فقط با اجرای درخواست مشخص می‌شود.`
+              : "هیچ موتور هوش مصنوعی در تنظیمات سرور شناسایی نشد."
+            : "در حال بررسی وضعیت موتور هوش مصنوعی و اتصال دفتر..."}
+          {" "}
+          <Link href="/dashboard/system" className="underline underline-offset-4">مشاهده وضعیت سامانه</Link>
+        </div>
 
         <div className="assistant-controls">
           <label className="assistant-control">
