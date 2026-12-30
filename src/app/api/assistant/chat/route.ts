@@ -719,7 +719,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ارتباط با سرویس هوش مصنوعی برقرار نشد. اتصال سرور و تنظیمات API بررسی شود." }, { status: 502 });
   }
 
-  modelDurationMs = Date.now() - modelStartedAt;\n  if (webSources.length) {
+  modelDurationMs = Date.now() - modelStartedAt;
+  if (webSources.length) {
     assistantText += "\n\nمنابع وبِ بازیابی‌شده (سرنخ پژوهشی؛ نه تأیید متن کامل یا اعتبار حقوقی):\n" +
       webSources.map((source, index) => `${index + 1}. ${source.sourceType}: ${source.title}\n${source.url}\nوضعیت: ${source.verificationStatus}`).join("\n\n");
   } else if (useWebSearch && firecrawlUsed) {
