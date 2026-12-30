@@ -218,16 +218,16 @@ export default function AssistantChat() {
               ))}
             </select>
           </label>
-          {slackChannels.length > 0 && (
-            <label className="assistant-control">
-              <input type="checkbox" checked={useSlackContext} onChange={(e) => setUseSlackContext(e.target.checked)} />
-              <span>استفاده از Slack در پاسخ</span>
-              <select className="field-input" value={slackChannelId} onChange={(e) => setSlackChannelId(e.target.value)} disabled={!useSlackContext}>
-                <option value="">انتخاب کانال</option>
+          <label className="assistant-control">
+            <input type="checkbox" checked={useSlackContext} onChange={(e) => setUseSlackContext(e.target.checked)} />
+            <span>استفاده از Slack در پاسخ</span>
+            {useSlackContext && (
+              <select className="field-input" value={slackChannelId} onChange={(e) => setSlackChannelId(e.target.value)} disabled={!slackLoaded || slackChannels.length === 0}>
+                <option value="">{!slackLoaded ? "در حال دریافت کانال‌ها..." : slackChannels.length ? "انتخاب کانال" : "کانال متصل در دسترس نیست"}</option>
                 {slackChannels.map((channel) => <option key={channel.id} value={channel.id}>#{channel.name}{channel.isPrivate ? " · خصوصی" : ""}{!channel.isMember ? " · بدون عضویت برنامه" : ""}</option>)}
               </select>
-            </label>
-          )}
+            )}
+          </label>
           <label className="assistant-toggle">
             <input type="checkbox" checked={useWebSearch} onChange={(e) => setUseWebSearch(e.target.checked)} />
             <Globe2 size={16} /> پژوهش اینترنتی
