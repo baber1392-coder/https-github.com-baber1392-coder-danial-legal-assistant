@@ -375,7 +375,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ذخیره پیام شما انجام نشد." }, { status: 500 });
   }
 
-  const { data: history, error: historyError } = await context.supabase
+  const caseId = typeof body.caseId === "string" ? body.caseId : null;
+  const historyQuery = context.supabase
     .from("ai_chat_messages")
     .select("role,content")
     .eq("conversation_id", conversationId)
@@ -383,23 +384,28 @@ export async function POST(request: NextRequest) {
     .eq("created_by", context.user.id)
     .order("created_at", { ascending: false })
     .limit(10);
+  const selectedCaseQuery = caseId
+    ? context.supabase
+        .from("cases")
+        .select("title,case_type,status,subject,court_name,branch_name,case_number,archive_number,execution_number,notes")
+        .eq("id", caseId)
+        .eq("office_id", context.officeId)
+        .maybeSingle()
+    : Promise.resolve({ data: null, error: null });
 
-  if (historyError) {
+  // Conversation history and selected-case lookup are independent after the user
+  // message has been saved, so run them together rather than serially.
+  const [historyResult, selectedCaseResult] = await Promise.all([historyQuery, selectedCaseQuery]);
+  if (historyResult.error) {
     return NextResponse.json({ error: "بازیابی تاریخچه گفتگو انجام نشد." }, { status: 500 });
   }
+  const history = historyResult.data ?? [];
 
   let caseContext = "";
   let archiveContext = "";
-  const caseId = typeof body.caseId === "string" ? body.caseId : null;
   if (caseId) {
-    const { data: selectedCase, error: caseError } = await context.supabase
-      .from("cases")
-      .select("title,case_type,status,subject,court_name,branch_name,case_number,archive_number,execution_number,notes")
-      .eq("id", caseId)
-      .eq("office_id", context.officeId)
-      .maybeSingle();
-
-    if (caseError || !selectedCase) {
+    const selectedCase = selectedCaseResult.data;
+    if (selectedCaseResult.error || !selectedCase) {
       return NextResponse.json({ error: "پرونده انتخاب‌شده در دفتر شما پیدا نشد." }, { status: 404 });
     }
 
@@ -419,46 +425,16 @@ export async function POST(request: NextRequest) {
       }),
     ].join("\n");
 
-    const { data: caseDocuments } = await context.supabase
-      .from("case_documents")
-      .select("id,original_filename,document_type,document_date,notes,extracted_text,extraction_status")
-      .eq("office_id", context.officeId)
-      .eq("case_id", caseId)
-      .order("created_at", { ascending: false })
-      .limit(25);
-
-    const documentIds = (caseDocuments ?? []).map((document) => document.id);
-    let extractedChunks: Array<{ document_id: string; chunk_index: number; content: string }> = [];
-    if (documentIds.length) {
-      const { data: chunks } = await context.supabase
-        .from("case_document_chunks")
-        .select("document_id,chunk_index,content")
+    // Documents and archive history are independent reads. Fetch them together;
+    // chunks are fetched afterwards because their IDs depend on the document rows.
+    const [caseDocumentsResult, exactArchiveResult, candidateArchiveResult] = await Promise.all([
+      context.supabase
+        .from("case_documents")
+        .select("id,original_filename,document_type,document_date,notes,extracted_text,extraction_status")
         .eq("office_id", context.officeId)
         .eq("case_id", caseId)
-        .in("document_id", documentIds)
-        .order("document_id", { ascending: true })
-        .order("chunk_index", { ascending: true })
-        .limit(80);
-      extractedChunks = chunks ?? [];
-    }
-
-    const documentContext = (caseDocuments ?? []).map((document) => {
-      const text = (document.extracted_text ?? "").slice(0, 6000);
-      return [
-        "سند: " + document.original_filename,
-        "نوع: " + document.document_type,
-        "تاریخ سند: " + (document.document_date ?? "ثبت نشده"),
-        "وضعیت استخراج متن: " + document.extraction_status,
-        "یادداشت: " + (document.notes ?? ""),
-        text ? "متن استخراج‌شده:\n" + text : "متن کامل سند هنوز استخراج نشده است."
-      ].join("\n");
-    });
-    const chunkContext = extractedChunks.map((chunk) => "بخش سند " + chunk.document_id + " / " + chunk.chunk_index + ":\n" + chunk.content);
-    const combinedDocumentContext = [...documentContext, ...chunkContext].join("\n\n").slice(0, 24000);
-    caseContext += "\n\nاسناد متصل به همین پرونده (" + (caseDocuments ?? []).length + " فایل ثبت‌شده):\n" +
-      (combinedDocumentContext || "هنوز سند متنیِ قابل جست‌وجو به این پرونده متصل نشده است.");
-
-    const [exactArchiveResult, candidateArchiveResult] = await Promise.all([
+        .order("created_at", { ascending: false })
+        .limit(25),
       context.supabase
         .from("project_archive_conversations")
         .select("id,title,content,case_id,case_number_matches,archive_number_matches,source_updated_at,message_count")
@@ -476,6 +452,38 @@ export async function POST(request: NextRequest) {
         .order("source_updated_at", { ascending: false })
         .limit(5),
     ]);
+
+    const caseDocuments = caseDocumentsResult.data ?? [];
+    const documentIds = caseDocuments.map((document) => document.id);
+    let extractedChunks: Array<{ document_id: string; chunk_index: number; content: string }> = [];
+    if (documentIds.length) {
+      const { data: chunks } = await context.supabase
+        .from("case_document_chunks")
+        .select("document_id,chunk_index,content")
+        .eq("office_id", context.officeId)
+        .eq("case_id", caseId)
+        .in("document_id", documentIds)
+        .order("document_id", { ascending: true })
+        .order("chunk_index", { ascending: true })
+        .limit(80);
+      extractedChunks = chunks ?? [];
+    }
+
+    const documentContext = caseDocuments.map((document) => {
+      const text = (document.extracted_text ?? "").slice(0, 6000);
+      return [
+        "سند: " + document.original_filename,
+        "نوع: " + document.document_type,
+        "تاریخ سند: " + (document.document_date ?? "ثبت نشده"),
+        "وضعیت استخراج متن: " + document.extraction_status,
+        "یادداشت: " + (document.notes ?? ""),
+        text ? "متن استخراج‌شده:\n" + text : "متن کامل سند هنوز استخراج نشده است."
+      ].join("\n");
+    });
+    const chunkContext = extractedChunks.map((chunk) => "بخش سند " + chunk.document_id + " / " + chunk.chunk_index + ":\n" + chunk.content);
+    const combinedDocumentContext = [...documentContext, ...chunkContext].join("\n\n").slice(0, 24000);
+    caseContext += "\n\nاسناد متصل به همین پرونده (" + caseDocuments.length + " فایل ثبت‌شده):\n" +
+      (combinedDocumentContext || "هنوز سند متنیِ قابل جست‌وجو به این پرونده متصل نشده است.");
 
     const archiveRows = new Map<string, {
       id: string; title: string; content: string | null; case_id: string | null;
