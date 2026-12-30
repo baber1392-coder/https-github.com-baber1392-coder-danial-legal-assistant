@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Scale, ShieldCheck, LockKeyhole, ArrowLeft, Sparkles } from "lucide-react";
+import { Scale, ShieldCheck, ArrowLeft, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
