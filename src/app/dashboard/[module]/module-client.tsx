@@ -119,8 +119,8 @@ const configs: Record<string, { table: string; fields: Field[]; columns: string[
   documents: {
     table: "case_documents",
     fields: [],
-    columns: ["original_filename", "document_type", "cases", "content_type", "size_bytes", "created_at"],
-    labels: { original_filename: "نام فایل", document_type: "نوع سند", cases: "پرونده مرتبط", content_type: "نوع فایل", size_bytes: "حجم (بایت)", created_at: "تاریخ بارگذاری" },
+    columns: ["original_filename", "document_type", "cases", "extraction_status", "page_count", "extraction_engine", "content_type", "size_bytes", "created_at"],
+    labels: { original_filename: "نام فایل", document_type: "نوع سند", cases: "پرونده مرتبط", extraction_status: "وضعیت OCR", page_count: "تعداد صفحات", extraction_engine: "موتور استخراج", content_type: "نوع فایل", size_bytes: "حجم (بایت)", created_at: "تاریخ بارگذاری" },
   },
   settings: {
     table: "office_memberships",
@@ -184,7 +184,7 @@ function displayValue(value: unknown, key: string) {
     return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeZone: "Asia/Tehran" }).format(date);
   }
   const translations: Record<string, string> = {    active: "فعال", pending: "در انتظار", closed: "مختومه", suspended: "متوقف",
-    open: "باز", completed: "انجام‌شده", cancelled: "لغوشده",
+    open: "باز", pending: "در انتظار OCR", processing: "در حال OCR", completed: "استخراج‌شده", failed: "OCR ناموفق", needs_ocr: "نیازمند OCR", cancelled: "لغوشده",
     needs_review: "نیازمند بررسی", verified: "بررسی‌شده",
     unverified: "تأییدنشده", reviewed: "بازبینی‌شده",
     official_primary_source: "منبع رسمی اولیه",
@@ -474,6 +474,33 @@ export default function ModuleClient({
     }
   }
 
+  async function runOcr(row: Row) {
+    const documentId = String(row.id ?? "").trim();
+    if (!documentId) {
+      setMessage("شناسه سند برای اجرای OCR موجود نیست.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/documents/ocr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ document_id: documentId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== "completed") {
+        throw new Error(String(result.error ?? result.reason ?? "پردازش OCR تکمیل نشد."));
+      }
+      setMessage("OCR با موفقیت انجام شد: " + String(result.pages ?? "؟") + " صفحه، " + String(result.characters ?? "؟") + " نویسه و " + String(result.chunks ?? "؟") + " قطعه متنی ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "اجرای OCR انجام نشد.");
+    } finally {
+      setBusy(false);
+      router.refresh();
+    }
+  }
+
   async function downloadDocument(row: Row) {
     const path = String(row.storage_path ?? "");
     if (!path) return;
@@ -664,7 +691,7 @@ export default function ModuleClient({
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} className="field-input" />
             </label>
             <div className="md:col-span-2 flex items-center justify-between gap-3 flex-wrap">
-              <span className="text-xs text-slate-500">حداکثر حجم: ۵۰ مگابایت · PDF، Word، Excel، JPG، PNG، WEBP و TXT</span>
+              <span className="text-xs text-slate-500">حداکثر حجم: ۵۰ مگابایت · بارگذاری PDF، Word، Excel، تصویر و TXT؛ OCR فعلاً برای PDF و تصویر است.</span>
               <button disabled={busy} className="btn"><FileUp size={16} />{busy ? "در حال بارگذاری..." : "بارگذاری امن"}</button>
             </div>
           </form>
@@ -763,7 +790,7 @@ export default function ModuleClient({
                   <tr key={String(row.id)} className="hover:bg-slate-50">
                     {columns.map((key) => <td className="p-3 border-b border-slate-100 max-w-xs" key={key}>{key === "source_url" && row[key] ? <a href={String(row[key])} target="_blank" rel="noreferrer" className="text-blue-700 underline">مشاهده منبع</a> : key === "cases" ? String((row.cases as { title?: string; case_number?: string } | null)?.title ?? "—") + (((row.cases as { case_number?: string } | null)?.case_number) ? " · " + (row.cases as { case_number?: string }).case_number : "") : displayValue(row[key], key)}</td>)}
                     <td className="p-3 border-b border-slate-100 whitespace-nowrap">
-                      {module === "documents" ? <button onClick={() => downloadDocument(row)} disabled={busy} className="btn secondary"><Download size={15} />دریافت</button> : module === "project-archive" ? <button type="button" onClick={() => openArchiveConversation(row)} disabled={busy || !row.content_available} className="btn secondary"><Eye size={15} />مشاهده گفتگو</button> : (
+                      {module === "documents" ? <div className="inline-flex items-center gap-2"><button onClick={() => downloadDocument(row)} disabled={busy} className="btn secondary"><Download size={15} />دریافت</button>{(row.extraction_status === "pending" || row.extraction_status === "failed") && (String(row.content_type ?? "").toLowerCase() === "application/pdf" || String(row.content_type ?? "").toLowerCase().startsWith("image/") || String(row.original_filename ?? "").toLowerCase().endsWith(".pdf")) && <button type="button" onClick={() => runOcr(row)} disabled={busy} className="btn secondary"><ShieldCheck size={15} />{busy ? "در حال OCR..." : "اجرای مجدد OCR"}</button>}</div> : module === "project-archive" ? <button type="button" onClick={() => openArchiveConversation(row)} disabled={busy || !row.content_available} className="btn secondary"><Eye size={15} />مشاهده گفتگو</button> : (
                         <div className="inline-flex items-center gap-2">
                           <button onClick={() => setEditingRow(row)} className="btn secondary"><Pencil size={15} />ویرایش</button>
                           {module === "clients" && (role === "owner" || role === "admin") && <button type="button" onClick={() => deleteRecord(row)} disabled={busy} className="btn secondary text-red-700 border-red-200 hover:bg-red-50 disabled:opacity-50"><Trash2 size={15} />حذف</button>}
