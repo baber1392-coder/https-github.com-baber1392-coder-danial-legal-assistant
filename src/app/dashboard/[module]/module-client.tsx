@@ -183,8 +183,12 @@ function displayValue(value: unknown, key: string) {
     if (Number.isNaN(date.getTime())) return String(value);
     return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeZone: "Asia/Tehran" }).format(date);
   }
+  if (key === "extraction_status") {
+    const extractionLabels: Record<string, string> = { pending: "در انتظار OCR", processing: "در حال OCR", completed: "استخراج‌شده", failed: "OCR ناموفق", needs_ocr: "نیازمند OCR" };
+    return extractionLabels[String(value)] ?? String(value);
+  }
   const translations: Record<string, string> = {    active: "فعال", pending: "در انتظار", closed: "مختومه", suspended: "متوقف",
-    open: "باز", pending: "در انتظار OCR", processing: "در حال OCR", completed: "استخراج‌شده", failed: "OCR ناموفق", needs_ocr: "نیازمند OCR", cancelled: "لغوشده",
+    open: "باز", processing: "در حال OCR", completed: "استخراج‌شده", failed: "OCR ناموفق", needs_ocr: "نیازمند OCR", cancelled: "لغوشده",
     needs_review: "نیازمند بررسی", verified: "بررسی‌شده",
     unverified: "تأییدنشده", reviewed: "بازبینی‌شده",
     official_primary_source: "منبع رسمی اولیه",
