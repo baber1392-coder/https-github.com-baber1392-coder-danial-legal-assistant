@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Scale, ShieldCheck, LockKeyhole, ArrowRight, Smartphone } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -37,12 +37,9 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   function goToWorkspace() {
-    const next = searchParams.get("next");
-    const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-    router.replace(safeNext);
+    router.replace("/dashboard");
     router.refresh();
   }
 
