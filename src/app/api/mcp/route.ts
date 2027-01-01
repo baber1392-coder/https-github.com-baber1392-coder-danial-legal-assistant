@@ -285,6 +285,122 @@ const mcpHandler = createMcpHandler(() => {
     }
   );
 
+
+  // Read-only Cloudflare tools. Credentials remain server-side and are never returned.
+  const cloudflareConfig = () => ({
+    token: (process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "").trim(),
+    accountId: (process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || "").trim(),
+    zoneId: (process.env.CLOUDFLARE_ZONE_ID || process.env.CF_ZONE_ID || "").trim(),
+  });
+
+  const cloudflareGet = async (path: string) => {
+    const { token } = cloudflareConfig();
+    if (!token) throw new Error("Cloudflare API token is not configured.");
+    const response = await fetch("https://api.cloudflare.com/client/v4" + path, {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.success !== true) {
+      throw new Error("Cloudflare API request failed (HTTP " + response.status + ").");
+    }
+    return payload.result;
+  };
+
+  server.registerTool(
+    "danial_cloudflare_status",
+    {
+      description:
+        "گزارش فقط‌خواندنی وضعیت اتصال Cloudflare دستیار دانیال؛ نام Workerها و وضعیت Zone را نشان می‌دهد و هیچ تغییری ایجاد نمی‌کند.",
+    },
+    async () => {
+      const { accountId, zoneId } = cloudflareConfig();
+      if (!accountId || !zoneId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "شناسه حساب یا Zone در تنظیمات امن سرور تنظیم نشده است." }],
+        };
+      }
+      try {
+        const [workers, zone] = await Promise.all([
+          cloudflareGet("/accounts/" + encodeURIComponent(accountId) + "/workers/scripts"),
+          cloudflareGet("/zones/" + encodeURIComponent(zoneId)),
+        ]);
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              provider: "Cloudflare",
+              mode: "read-only",
+              zone: { name: zone?.name ?? null, status: zone?.status ?? null },
+              workers: Array.isArray(workers)
+                ? workers.map((worker: any) => ({
+                    name: worker?.id ?? null,
+                    modified_on: worker?.modified_on ?? null,
+                    has_assets: Boolean(worker?.has_assets),
+                  }))
+                : [],
+            }, null, 2),
+          }],
+        };
+      } catch {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "خواندن وضعیت Cloudflare ناموفق بود؛ مجوز توکن و شناسه‌های حساب بررسی شود." }],
+        };
+      }
+    }
+  );
+
+  server.registerTool(
+    "danial_cloudflare_dns_records",
+    {
+      description:
+        "فهرست محدود و فقط‌خواندنی رکوردهای DNS در Zone از پیش تنظیم‌شده دانیال؛ این ابزار امکان ایجاد، تغییر یا حذف DNS ندارد.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+    },
+    async ({ limit }) => {
+      const { zoneId } = cloudflareConfig();
+      if (!zoneId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "شناسه Zone در تنظیمات امن سرور تنظیم نشده است." }],
+        };
+      }
+      try {
+        const records = await cloudflareGet(
+          "/zones/" + encodeURIComponent(zoneId) + "/dns_records?per_page=" + String(limit ?? 50)
+        );
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              provider: "Cloudflare",
+              mode: "read-only",
+              records: Array.isArray(records)
+                ? records.map((record: any) => ({
+                    type: record?.type ?? null,
+                    name: record?.name ?? null,
+                    content: record?.content ?? null,
+                    proxied: Boolean(record?.proxied),
+                  }))
+                : [],
+            }, null, 2),
+          }],
+        };
+      } catch {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "خواندن رکوردهای DNS ناموفق بود؛ مجوز توکن و شناسه Zone بررسی شود." }],
+        };
+      }
+    }
+  );
+
   return server;
 });
 
