@@ -67,3 +67,35 @@ Appwrite ابزار مهاجرت از Supabase دارد، اما همه قابل
 - Appwrite regions: https://appwrite.io/docs/products/network/regions
 - Appwrite installation: https://appwrite.io/docs/advanced/self-hosting/installation
 - Supabase migration guide: https://appwrite.io/docs/advanced/migrations/supabase
+
+
+## الحاقیه راستی‌آزمایی زنده اتصال‌ها — ۲۰۲۷-۰۱-۰۱
+
+این بخش بر اساس خروجی زنده ابزارهای متصل در تاریخ فوق افزوده شد و جایگزین مشاهدات تاریخی بخش‌های پیشین است.
+
+### وضعیت سرویس‌ها
+- Supabase project `jwhyeohqolabcbuwhfon`: وضعیت `ACTIVE_HEALTHY`، منطقه `eu-central-1`، موتور PostgreSQL نسخه `17.11.0.018`.
+- Appwrite project `6aecfca9001b0d9b00b7`: منطقه `fra` و وضعیت `paused`. سرویس‌های TablesDB، Users/Auth، Storage، Functions، Sites، Analytics، Messaging و Teams در پاسخ API با خطای `403 project_paused` در دسترس نبودند.
+- در نتیجه، Appwrite فعلی هنوز محیط مقصد قابل آزمون برای مهاجرت نیست. هیچ انتقال داده یا تغییر production انجام نشده است.
+
+### طرح‌واره زنده Supabase
+- در schema عمومی، ۲۶ جدول شناسایی شد.
+- RLS برای هر ۲۶ جدول در خروجی metadata فعال گزارش شد. این مشاهده به‌تنهایی اثبات نمی‌کند که سیاست‌ها در همه مسیرها و نقش‌ها درست و بدون نشت بین دفترها هستند.
+- جداول شامل هویت و عضویت دفتر، موکلان و پرونده‌ها، اصحاب دعوا و رویدادها، مواعد، اسناد و قطعات متن، سوابق مالی، پژوهش حقوقی، لاگ ممیزی، گفتگوها، آرشیو گفتگو، تنظیمات پیامک و اتصال‌های Dropbox/Slack هستند.
+- به علت محرمانگی، هیچ داده ردیفی، نام موکل، شماره پرونده، محتوای سند یا مقدار credential در این سند درج نمی‌شود.
+
+### وضعیت کد در شاخه main
+- `package.json` هنوز وابستگی‌های `@supabase/ssr`، `@supabase/supabase-js` و `appwrite` را دارد.
+- `src/lib/supabase/server.ts` همچنان `createServerClient` را با کوکی‌های Next.js می‌سازد و به متغیرهای محیطی Supabase متکی است.
+- `src/lib/appwrite.ts` فقط endpoint/project را تنظیم و health check عمومی Appwrite را انجام می‌دهد؛ این فایل لایه جایگزین Auth/Database/Storage نیست.
+- فایل `src/middleware.ts` در مسیر مورد انتظار پیدا نشد؛ بنابراین محل دقیق refresh/session middleware باید از درخت واقعی مخزن و جست‌وجوی کد تعیین شود و نباید وجود آن را مفروض گرفت.
+
+### تصمیم توقف ایمن
+۱. تا زمان رفع وضعیت paused و تأیید دسترسی واقعی به پروژه Appwrite، هیچ کد production به Appwrite منتقل یا به آن سوئیچ نشود.
+۲. Supabase فعلاً منبع حقیقت عملیاتی باقی بماند؛ هیچ پروژه، جدول، کاربر، فایل، کلید یا تنظیمی حذف یا غیرفعال نشود.
+۳. پس از آماده‌شدن Appwrite، ابتدا فقط schema خالی/آزمایشی و داده ساختگی ایجاد شود؛ سپس تطبیق ۲۶ جدول، روابط، شناسه‌ها، permissions، session و storage مستند شود.
+۴. آزمون جداسازی دو دفتر آزمایشی برای SELECT/INSERT/UPDATE/DELETE و دسترسی به فایل/گفتگو، همراه با آزمون بازیابی و بازگشت، شرط لازم پیش از هر cutover است.
+۵. تغییر متغیرهای Render، مهاجرت داده واقعی، تغییر DNS، حذف SDK یا قطع Supabase خارج از این مرحله‌اند و نباید بدون آزمون staging و برنامه بازگشت اجرا شوند.
+
+### مانع لازم برای ادامه
+پروژه Appwrite باید از طریق کنسول رسمی مالک پروژه از حالت paused خارج شود. این اقدام ممکن است بر مصرف منابع یا هزینه سرویس اثر بگذارد؛ بنابراین این گردش‌کار آن را خودکار انجام نمی‌دهد. پس از رفع توقف، اتصال و قابلیت‌های پروژه دوباره به‌صورت read-only راستی‌آزمایی خواهند شد.
