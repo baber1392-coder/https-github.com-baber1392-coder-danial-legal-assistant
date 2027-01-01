@@ -100,9 +100,16 @@ async function collectSiteDiagnostics(context: OfficeContext) {
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
       });
+      const appwritePayload = await response.json().catch(() => ({})) as Record<string, any>;
+      const appwriteErrorType = typeof appwritePayload.type === "string" ? appwritePayload.type : "";
       checks.appwrite = response.ok
         ? { status: "connected", httpStatus: response.status }
-        : { status: response.status === 401 || response.status === 403 ? "permission_or_auth_error" : "upstream_error", httpStatus: response.status };
+        : {
+            status: appwriteErrorType === "project_paused" ? "project_paused"
+              : response.status === 401 || response.status === 403 ? "permission_or_auth_error" : "upstream_error",
+            httpStatus: response.status,
+            errorType: appwriteErrorType || null,
+          };
     } catch {
       checks.appwrite = { status: "unreachable" };
     }
