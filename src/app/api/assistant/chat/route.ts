@@ -571,7 +571,7 @@ export async function POST(request: NextRequest) {
           "Authorization": `Bearer ${localAiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2000, stream: false }),
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 4000, stream: false }),
         cache: "no-store",
         signal: AbortSignal.timeout(180000),
       });
@@ -596,7 +596,7 @@ export async function POST(request: NextRequest) {
           "Authorization": `Bearer ${process.env.SAMBANOVA_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2000, stream: false }),
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 4000, stream: false }),
         cache: "no-store",
         signal: AbortSignal.timeout(90000),
       });
@@ -629,7 +629,7 @@ export async function POST(request: NextRequest) {
           "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2000, stream: false }),
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 4000, stream: false }),
         cache: "no-store",
         signal: AbortSignal.timeout(90000),
       });
@@ -654,7 +654,7 @@ export async function POST(request: NextRequest) {
         instructions: assistantInstructions + researchInstructions,
         input,
         store: false,
-        max_output_tokens: 2000,
+        max_output_tokens: 4000,
       };
       if (useWebSearch && !process.env.FIRECRAWL_API_KEY) payload.tools = [{ type: "web_search" }];
 
@@ -716,7 +716,7 @@ export async function POST(request: NextRequest) {
       conversation_id: conversationId,
       created_by: context.user.id,
       role: "assistant",
-      content: assistantText.slice(0, 30000),
+      content: assistantText.slice(0, 60000),
     })
     .select("id,role,content,created_at")
     .single();

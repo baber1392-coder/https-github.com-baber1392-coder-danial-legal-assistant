@@ -265,7 +265,7 @@ export default function AssistantChat() {
             placeholder="پیام خود را بنویسید..."
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            rows={3}
+            rows={2}
             maxLength={12000}
             disabled={sending || loading}
           />
