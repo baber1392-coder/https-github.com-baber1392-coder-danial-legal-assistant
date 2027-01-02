@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import AppwriteConnectionStatus from "@/components/AppwriteConnectionStatus";
 
 export const metadata: Metadata = {
   title: "دستیار جامع اختصاصی دانیال",
@@ -11,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fa" dir="rtl"><body>{children}<AppwriteConnectionStatus /></body></html>;
+  return <html lang="fa" dir="rtl"><body>{children}</body></html>;
 }
