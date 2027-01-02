@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, LoaderCircle, MessageCircle, Plus, Send, ShieldCheck, Globe2, FolderOpen } from "lucide-react";
+import { ArrowRight, Bot, LoaderCircle, MessageCircle, Plus, Send, ShieldCheck, Globe2, FolderOpen, FileText } from "lucide-react";
 
 type Conversation = { id: string; title: string; updated_at: string };
 type CaseOption = { id: string; title: string; case_number: string | null; archive_number: string | null; status: string };
@@ -27,6 +27,7 @@ export default function AssistantChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [caseId, setCaseId] = useState("");
+  const [documentType, setDocumentType] = useState<"none" | "brief" | "notice" | "both">("none");
   const [useWebSearch, setUseWebSearch] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -114,6 +115,7 @@ export default function AssistantChat() {
           message,
           conversationId,
           caseId: caseId || null,
+          documentType,
           useWebSearch,
           useSlackContext,
           slackChannelId: useSlackContext ? slackChannelId : null,
@@ -195,6 +197,16 @@ export default function AssistantChat() {
               ))}
             </select>
           </label>
+          <label className="assistant-control">
+            <FileText size={16} />
+            <span>نوع نگارش حقوقی</span>
+            <select className="field-input" value={documentType} onChange={(e) => setDocumentType(e.target.value as "none" | "brief" | "notice" | "both")}>
+              <option value="none">انتخاب نشده · دستیار عمومی</option>
+              <option value="brief">تنظیم لایحه</option>
+              <option value="notice">تنظیم اظهارنامه</option>
+              <option value="both">تنظیم لایحه و اظهارنامه</option>
+            </select>
+          </label>
           {slackChannels.length > 0 && (
             <label className="assistant-control">
               <input type="checkbox" checked={useSlackContext} onChange={(e) => setUseSlackContext(e.target.checked)} />
@@ -237,7 +249,8 @@ export default function AssistantChat() {
               <p>سؤال خود را بنویسید. برای بررسی یک پرونده، آن را از فهرست زمینه پرونده انتخاب کنید.</p>
               <div className="assistant-suggestions">
                 <button type="button" onClick={() => setDraft("این مسئله را از نظر حقوق ایران تحلیل کن و ادله موافق و مخالف را جداگانه بررسی کن.")}>تحلیل حقوقی</button>
-                <button type="button" onClick={() => setDraft("برای این موضوع یک لایحه رسمی و مستند تنظیم کن.")}>تنظیم لایحه</button>
+                <button type="button" onClick={() => { setDocumentType("brief"); setDraft("برای این موضوع یک لایحه رسمی و مستند تنظیم کن."); }}>تنظیم لایحه</button>
+                <button type="button" onClick={() => { setDocumentType("notice"); setDraft("برای این موضوع یک اظهارنامه رسمی و مستند تنظیم کن."); }}>تنظیم اظهارنامه</button>
                 <button type="button" onClick={() => setDraft("این موضوع را مرحله‌به‌مرحله بررسی و اقدام بعدی را مشخص کن.")}>برنامه اقدام</button>
               </div>
             </div>
