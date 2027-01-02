@@ -13,6 +13,7 @@ export async function GET() {
   if (error) return NextResponse.json({ error: "وضعیت اتصال Dropbox خوانده نشد." }, { status: 500 });
   const { count } = await context.supabase.from("dropbox_documents")
     .select("id", { count: "exact", head: true }).eq("office_id", context.officeId);
+  const encryptionConfigured = Boolean(process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY);
   return NextResponse.json({
     connected: Boolean(data),
     accountName: data?.account_name ?? null,
@@ -20,6 +21,7 @@ export async function GET() {
     connectedAt: data?.connected_at ?? null,
     scopes: data?.granted_scopes ?? [],
     documents: count ?? 0,
-    appConfigured: Boolean(process.env.DROPBOX_APP_KEY && process.env.DROPBOX_APP_SECRET && (process.env.DROPBOX_TOKEN_ENCRYPTION_KEY || process.env.SLACK_TOKEN_ENCRYPTION_KEY)),
+    appConfigured: Boolean(process.env.DROPBOX_APP_KEY && encryptionConfigured),
+    refreshMode: "PKCE",
   }, { headers: { "Cache-Control": "no-store" } });
 }

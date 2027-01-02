@@ -34,17 +34,20 @@ export function decryptDropboxToken(payload: string) {
   return Buffer.concat([decipher.update(Buffer.from(encryptedText, "base64url")), decipher.final()]).toString("utf8");
 }
 
+// Dropbox tokens are obtained with PKCE in connect/route.ts. PKCE refresh requests
+// use client_id without an app secret; requiring DROPBOX_APP_SECRET breaks the
+// server-side refresh even though the original authorization was valid.
 export async function refreshDropboxAccessToken(refreshToken: string) {
   const appKey = process.env.DROPBOX_APP_KEY;
-  const appSecret = process.env.DROPBOX_APP_SECRET;
-  if (!appKey || !appSecret) throw new Error("Dropbox app credentials are not configured");
-  const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
+  if (!appKey) throw new Error("DROPBOX_APP_KEY is not configured");
+  const response = await fetch("https://api.dropbox.com/oauth2/token", {
     method: "POST",
-    headers: {
-      Authorization: "Basic " + Buffer.from(appKey + ":" + appSecret).toString("base64"),
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: appKey,
+    }),
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
   });
