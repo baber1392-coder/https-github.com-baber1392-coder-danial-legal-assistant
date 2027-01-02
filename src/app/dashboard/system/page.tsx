@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Activity, CheckCircle2, AlertTriangle, XCircle, RefreshCw } from "lucide-react";
 import { requireOffice } from "@/lib/supabase/office";
+import { assistantProviderLabel, getAssistantRuntimeConfig } from "@/lib/assistant/provider";
 
 type Check = { label: string; detail: string; state: "ok" | "warn" | "error" };
 
@@ -45,10 +46,13 @@ export default async function SystemHealthPage() {
     },
   ];
 
-  const aiProvider = process.env.OPENAI_API_KEY ? "OpenAI API (ChatGPT)" : process.env.DANIAL_LOCAL_AI_URL && process.env.DANIAL_LOCAL_AI_TOKEN ? "موتور محلی دانیال" : process.env.GROQ_API_KEY ? "Groq" : process.env.SAMBANOVA_API_KEY ? "SambaNova" : null;
+  const aiConfig = getAssistantRuntimeConfig();
+  const aiProvider = aiConfig.provider;
   checks.push({
-    label: "پیکربندی هوش مصنوعی",
-    detail: aiProvider ? "پیکربندی مسیر فعال بر اساس اولویت واقعی API: " + aiProvider + ". وجود تنظیمات به‌تنهایی سلامت تونل، اعتبار توکن یا پاسخ مدل را تأیید نمی‌کند." : "هیچ مسیر پیکربندی‌شده‌ای برای موتور هوش مصنوعی شناسایی نشد.",
+    label: "موتور هوش مصنوعی",
+    detail: aiProvider
+      ? "موتور منتخب: " + assistantProviderLabel(aiProvider) + " · مدل: " + aiConfig.model + " · مسیرهای پیکربندی‌شده: " + aiConfig.configuredProviders.map((item) => item.label).join("، ") + ". شناسایی کلید به‌تنهایی اعتبار، سهمیه یا پاسخ واقعی API را اثبات نمی‌کند."
+      : "هیچ مسیر پیکربندی‌شده‌ای برای موتور هوش مصنوعی شناسایی نشد.",
     state: aiProvider ? "warn" : "error",
   });
 

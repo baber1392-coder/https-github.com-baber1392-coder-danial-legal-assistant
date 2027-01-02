@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSlackToken, getSlackIntegration, slackApi } from "@/lib/slack";
+import { getAssistantRuntimeConfig } from "@/lib/assistant/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -248,31 +249,31 @@ export async function GET(request: NextRequest) {
     }));
   }
 
+  const assistantConfig = getAssistantRuntimeConfig();
   return NextResponse.json(
-    { conversations, cases: casesResult.data ?? [], messages: initialMessages },
+    {
+      conversations,
+      cases: casesResult.data ?? [],
+      messages: initialMessages,
+      assistantStatus: {
+        provider: assistantConfig.provider,
+        model: assistantConfig.model,
+        providerConfigured: Boolean(assistantConfig.provider),
+        configuredProviders: assistantConfig.configuredProviders,
+        checkedAt: new Date().toISOString(),
+      },
+    },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
 
 export async function POST(request: NextRequest) {
+  const requestStartedAt = Date.now();
   const context = await getOfficeContext();
   if (isResponse(context)) return context;
 
-  // Prefer Danial's self-hosted model when its HTTPS endpoint and shared token are configured.
-  const localAiToken = process.env.DANIAL_LOCAL_AI_TOKEN?.trim() || "";
-  let localAiBaseUrl = "";
-  try {
-    const configuredUrl = process.env.DANIAL_LOCAL_AI_URL?.trim();
-    if (configuredUrl) {
-      const parsedUrl = new URL(configuredUrl);
-      if (parsedUrl.protocol === "https:" || parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1") {
-        localAiBaseUrl = parsedUrl.toString().replace(/\/$/, "");
-      }
-    }
-  } catch {
-    localAiBaseUrl = "";
-  }
-  const provider = process.env.GROQ_API_KEY ? "groq" : localAiBaseUrl && localAiToken ? "danial-local" : process.env.SAMBANOVA_API_KEY ? "sambanova" : process.env.OPENAI_API_KEY ? "openai" : null;
+  const providerConfig = getAssistantRuntimeConfig();
+  const { provider, localAiToken, localAiBaseUrl } = providerConfig;
   if (!provider) {
     return NextResponse.json(
       { error: "مدل هوش مصنوعی پیکربندی نشده است. برای موتور اختصاصی، DANIAL_LOCAL_AI_URL و DANIAL_LOCAL_AI_TOKEN یا یکی از کلیدهای ارائه‌دهندگان پشتیبان باید در Render ثبت شود." },
@@ -386,7 +387,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ذخیره پیام شما انجام نشد." }, { status: 500 });
   }
 
-  const { data: history, error: historyError } = await context.supabase
+  const caseId = typeof body.caseId === "string" ? body.caseId : null;
+  const historyQuery = context.supabase
     .from("ai_chat_messages")
     .select("role,content")
     .eq("conversation_id", conversationId)
@@ -394,23 +396,28 @@ export async function POST(request: NextRequest) {
     .eq("created_by", context.user.id)
     .order("created_at", { ascending: false })
     .limit(10);
+  const selectedCaseQuery = caseId
+    ? context.supabase
+        .from("cases")
+        .select("title,case_type,status,subject,court_name,branch_name,case_number,archive_number,execution_number,notes")
+        .eq("id", caseId)
+        .eq("office_id", context.officeId)
+        .maybeSingle()
+    : Promise.resolve({ data: null, error: null });
 
-  if (historyError) {
+  // Conversation history and selected-case lookup are independent after the user
+  // message has been saved, so run them together rather than serially.
+  const [historyResult, selectedCaseResult] = await Promise.all([historyQuery, selectedCaseQuery]);
+  if (historyResult.error) {
     return NextResponse.json({ error: "بازیابی تاریخچه گفتگو انجام نشد." }, { status: 500 });
   }
+  const history = historyResult.data ?? [];
 
   let caseContext = "";
   let archiveContext = "";
-  const caseId = typeof body.caseId === "string" ? body.caseId : null;
   if (caseId) {
-    const { data: selectedCase, error: caseError } = await context.supabase
-      .from("cases")
-      .select("title,case_type,status,subject,court_name,branch_name,case_number,archive_number,execution_number,notes")
-      .eq("id", caseId)
-      .eq("office_id", context.officeId)
-      .maybeSingle();
-
-    if (caseError || !selectedCase) {
+    const selectedCase = selectedCaseResult.data;
+    if (selectedCaseResult.error || !selectedCase) {
       return NextResponse.json({ error: "پرونده انتخاب‌شده در دفتر شما پیدا نشد." }, { status: 404 });
     }
 
@@ -430,46 +437,16 @@ export async function POST(request: NextRequest) {
       }),
     ].join("\n");
 
-    const { data: caseDocuments } = await context.supabase
-      .from("case_documents")
-      .select("id,original_filename,document_type,document_date,notes,extracted_text,extraction_status")
-      .eq("office_id", context.officeId)
-      .eq("case_id", caseId)
-      .order("created_at", { ascending: false })
-      .limit(25);
-
-    const documentIds = (caseDocuments ?? []).map((document) => document.id);
-    let extractedChunks: Array<{ document_id: string; chunk_index: number; content: string }> = [];
-    if (documentIds.length) {
-      const { data: chunks } = await context.supabase
-        .from("case_document_chunks")
-        .select("document_id,chunk_index,content")
+    // Documents and archive history are independent reads. Fetch them together;
+    // chunks are fetched afterwards because their IDs depend on the document rows.
+    const [caseDocumentsResult, exactArchiveResult, candidateArchiveResult] = await Promise.all([
+      context.supabase
+        .from("case_documents")
+        .select("id,original_filename,document_type,document_date,notes,extracted_text,extraction_status")
         .eq("office_id", context.officeId)
         .eq("case_id", caseId)
-        .in("document_id", documentIds)
-        .order("document_id", { ascending: true })
-        .order("chunk_index", { ascending: true })
-        .limit(80);
-      extractedChunks = chunks ?? [];
-    }
-
-    const documentContext = (caseDocuments ?? []).map((document) => {
-      const text = (document.extracted_text ?? "").slice(0, 6000);
-      return [
-        "سند: " + document.original_filename,
-        "نوع: " + document.document_type,
-        "تاریخ سند: " + (document.document_date ?? "ثبت نشده"),
-        "وضعیت استخراج متن: " + document.extraction_status,
-        "یادداشت: " + (document.notes ?? ""),
-        text ? "متن استخراج‌شده:\n" + text : "متن کامل سند هنوز استخراج نشده است."
-      ].join("\n");
-    });
-    const chunkContext = extractedChunks.map((chunk) => "بخش سند " + chunk.document_id + " / " + chunk.chunk_index + ":\n" + chunk.content);
-    const combinedDocumentContext = [...documentContext, ...chunkContext].join("\n\n").slice(0, 24000);
-    caseContext += "\n\nاسناد متصل به همین پرونده (" + (caseDocuments ?? []).length + " فایل ثبت‌شده):\n" +
-      (combinedDocumentContext || "هنوز سند متنیِ قابل جست‌وجو به این پرونده متصل نشده است.");
-
-    const [exactArchiveResult, candidateArchiveResult] = await Promise.all([
+        .order("created_at", { ascending: false })
+        .limit(25),
       context.supabase
         .from("project_archive_conversations")
         .select("id,title,content,case_id,case_number_matches,archive_number_matches,source_updated_at,message_count")
@@ -487,6 +464,38 @@ export async function POST(request: NextRequest) {
         .order("source_updated_at", { ascending: false })
         .limit(5),
     ]);
+
+    const caseDocuments = caseDocumentsResult.data ?? [];
+    const documentIds = caseDocuments.map((document) => document.id);
+    let extractedChunks: Array<{ document_id: string; chunk_index: number; content: string }> = [];
+    if (documentIds.length) {
+      const { data: chunks } = await context.supabase
+        .from("case_document_chunks")
+        .select("document_id,chunk_index,content")
+        .eq("office_id", context.officeId)
+        .eq("case_id", caseId)
+        .in("document_id", documentIds)
+        .order("document_id", { ascending: true })
+        .order("chunk_index", { ascending: true })
+        .limit(80);
+      extractedChunks = chunks ?? [];
+    }
+
+    const documentContext = caseDocuments.map((document) => {
+      const text = (document.extracted_text ?? "").slice(0, 6000);
+      return [
+        "سند: " + document.original_filename,
+        "نوع: " + document.document_type,
+        "تاریخ سند: " + (document.document_date ?? "ثبت نشده"),
+        "وضعیت استخراج متن: " + document.extraction_status,
+        "یادداشت: " + (document.notes ?? ""),
+        text ? "متن استخراج‌شده:\n" + text : "متن کامل سند هنوز استخراج نشده است."
+      ].join("\n");
+    });
+    const chunkContext = extractedChunks.map((chunk) => "بخش سند " + chunk.document_id + " / " + chunk.chunk_index + ":\n" + chunk.content);
+    const combinedDocumentContext = [...documentContext, ...chunkContext].join("\n\n").slice(0, 24000);
+    caseContext += "\n\nاسناد متصل به همین پرونده (" + caseDocuments.length + " فایل ثبت‌شده):\n" +
+      (combinedDocumentContext || "هنوز سند متنیِ قابل جست‌وجو به این پرونده متصل نشده است.");
 
     const archiveRows = new Map<string, {
       id: string; title: string; content: string | null; case_id: string | null;
@@ -526,13 +535,7 @@ export async function POST(request: NextRequest) {
     content: item.content,
   }));
 
-  const model = provider === "danial-local"
-    ? (process.env.DANIAL_LOCAL_AI_MODEL || "Qwen2.5-7B-Instruct")
-    : provider === "sambanova"
-      ? (process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct")
-      : provider === "groq"
-        ? (process.env.GROQ_MODEL || "openai/gpt-oss-120b")
-        : (process.env.OPENAI_MODEL || "gpt-6.2-sol");
+  const model = providerConfig.model ?? "unknown";
   const useWebSearch = body.useWebSearch === true;
   let assistantText = "";
   let webResearchContext = "";
@@ -559,8 +562,46 @@ export async function POST(request: NextRequest) {
       "\n\nدر پاسخ فقط از منابع واقعاً مرتبط استفاده کن. ادعاهای مبتنی بر وب را با پیوند مستقیم به URL منبع ارجاع بده. تاریخ و مرجع انتشار را در صورت وجود بررسی کن. نبود نتیجه را به‌معنای نبود قانون یا رأی تلقی نکن."
     : "";
 
+  const modelStartedAt = Date.now();
+  let modelDurationMs = 0;
   try {
-    if (provider === "danial-local") {
+    if (provider === "grok") {
+      const apiResponse = await fetch("https://api.x.ai/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.GROK_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          instructions: assistantInstructions + researchInstructions,
+          input,
+          store: false,
+          temperature: 0.2,
+          max_output_tokens: 2000,
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(90000),
+      });
+      const result = await apiResponse.json().catch(() => ({}));
+      if (!apiResponse.ok) {
+        console.error("Grok API request failed", { status: apiResponse.status });
+        if (apiResponse.status === 429) {
+          return NextResponse.json({ error: "محدودیت نرخ یا سهمیه Grok اعمال شده است. کمی بعد دوباره تلاش کنید." }, { status: 429 });
+        }
+        if (apiResponse.status === 401 || apiResponse.status === 403) {
+          return NextResponse.json({ error: "کلید یا دسترسی Grok معتبر نیست. تنظیمات سرور بررسی شود." }, { status: 502 });
+        }
+        return NextResponse.json({ error: "سرویس Grok درخواست را نپذیرفت." }, { status: 502 });
+      }
+      assistantText = (result.output ?? [])
+        .filter((item: { type?: string }) => item.type === "message")
+        .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? [])
+        .filter((item: { type?: string }) => item.type === "output_text")
+        .map((item: { text?: string }) => item.text ?? "")
+        .join("\n")
+        .trim();
+    } else if (provider === "danial-local") {
       const messages = [
         { role: "system", content: assistantInstructions + researchInstructions },
         ...input,
@@ -702,6 +743,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ارتباط با سرویس هوش مصنوعی برقرار نشد. اتصال سرور و تنظیمات API بررسی شود." }, { status: 502 });
   }
 
+  modelDurationMs = Date.now() - modelStartedAt;
   if (webSources.length) {
     assistantText += "\n\nمنابع وبِ بازیابی‌شده (سرنخ پژوهشی؛ نه تأیید متن کامل یا اعتبار حقوقی):\n" +
       webSources.map((source, index) => `${index + 1}. ${source.sourceType}: ${source.title}\n${source.url}\nوضعیت: ${source.verificationStatus}`).join("\n\n");
@@ -735,11 +777,20 @@ export async function POST(request: NextRequest) {
     .eq("office_id", context.officeId)
     .eq("created_by", context.user.id);
 
+  console.info("assistant_request_completed", {
+    provider,
+    model,
+    modelDurationMs,
+    totalDurationMs: Date.now() - requestStartedAt,
+    promptChars: assistantInstructions.length + researchInstructions.length,
+  });
+
   return NextResponse.json({
     conversationId,
     message: savedAssistant,
     model,
     provider,
+    modelDurationMs,
     webSearchUsed: firecrawlUsed || (useWebSearch && provider === "openai" && !process.env.FIRECRAWL_API_KEY),
     firecrawlUsed,
     webSources,
@@ -747,5 +798,10 @@ export async function POST(request: NextRequest) {
     caseContextUsed: Boolean(caseContext),
     archiveContextUsed: Boolean(archiveContext),
     slackContextUsed: Boolean(slackContext),
+  }, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Server-Timing": `model;dur=${modelDurationMs}, total;dur=${Date.now() - requestStartedAt}`,
+    },
   });
 }
