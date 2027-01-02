@@ -3,7 +3,7 @@
 - تاریخ پیمایش: 2027-01-02
 - شاخه مبنا: `main`
 - commit مبنا: `49f9e729c02d7a57f7a929f32aedb53a4fb1c0cc`
-- tree SHA: `49f9e729c02d7a57f7a929f32aedb53a4fb1c0cc`
+- tree SHA: `5480db66e3eea9d01a9d710d2b4e4e266851f89e`
 - نتیجه recursive tree: کامل؛ `truncated=false`
 - تعداد کل ورودی‌های درخت: 143
 - فایل‌ها: 89
