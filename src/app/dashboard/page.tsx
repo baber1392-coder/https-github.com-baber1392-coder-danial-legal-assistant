@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Scale, FolderOpen, Users, CalendarClock, FileText, BookOpen, Wallet,
+  Scale, FolderOpen, Users, CalendarClock, FileText, BookOpen, Wallet, BellRing,
   Settings, ShieldCheck, ArrowUpLeft, MessageCircle, Activity, ExternalLink, Archive, Cloud
 } from "lucide-react";
 import { getUserOffice } from "@/lib/supabase/office";
@@ -12,6 +12,7 @@ const navigation = [
   { label: "آرشیو گفتگوهای پروژه", href: "/dashboard/project-archive", icon: Archive },
   { label: "موکلان", href: "/dashboard/clients", icon: Users },
   { label: "اسناد و مدارک", href: "/dashboard/documents", icon: FileText },
+  { label: "ناظر هوشمند ابلاغیه ثنا", href: "/dashboard/sana", icon: BellRing },
   { label: "مواعد و جلسات", href: "/dashboard/deadlines", icon: CalendarClock },
   { label: "پژوهش حقوقی", href: "/dashboard/research", icon: BookOpen },
   { label: "امور مالی", href: "/dashboard/finance", icon: Wallet },

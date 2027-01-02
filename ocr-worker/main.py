@@ -7,7 +7,7 @@ import mimetypes
 import urllib.request
 from pathlib import Path
 from typing import Optional
-from fastapi import FastAPI, UploadFile, File, Header, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
 from fastapi.responses import JSONResponse
 from PIL import Image, ImageSequence, ImageDraw, ImageFont
 import pytesseract
@@ -68,8 +68,8 @@ def farsihoosh_image_ocr(data: bytes, filename: str):
         return None
 
 
-def ocr_image_bytes(data: bytes, filename: str = "image.jpg"):
-    provider_result = farsihoosh_image_ocr(data, filename)
+def ocr_image_bytes(data: bytes, filename: str = "image.jpg", allow_provider: bool = True):
+    provider_result = farsihoosh_image_ocr(data, filename) if allow_provider else None
     if provider_result:
         return provider_result[0], [], 1, "farsihoosh/" + FARSIHOOSH_MODEL
     try:
@@ -118,7 +118,7 @@ def health():
         return JSONResponse(status_code=503,content={"status":"degraded","error":type(e).__name__})
 
 @app.post("/v1/ocr")
-async def run_ocr(file: UploadFile = File(...), authorization: Optional[str] = Header(default=None)):
+async def run_ocr(file: UploadFile = File(...), local_only: bool = Form(default=False), authorization: Optional[str] = Header(default=None)):
     authorize(authorization)
     name = Path(file.filename or "upload").name
     mime = (file.content_type or "").lower()
@@ -142,7 +142,7 @@ async def run_ocr(file: UploadFile = File(...), authorization: Optional[str] = H
                 "mime_type":mime or "application/pdf","pages":pages,"raw_text":raw,
                 "normalized_text":normalize_fa(raw),"confidence":None,
                 "confidence_note":"OCRmyPDF does not expose a calibrated aggregate confidence","engine":"tesseract+ocrmypdf"}
-    raw,confs,pages,engine = ocr_image_bytes(data, name)
+    raw,confs,pages,engine = ocr_image_bytes(data, name, allow_provider=not local_only)
     confidence = round(sum(confs)/len(confs),2) if confs else None
     return {"status":"completed" if raw.strip() else "needs_ocr","filename":name,
             "mime_type":mime or "application/octet-stream","pages":pages,"raw_text":raw,
