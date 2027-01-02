@@ -62,6 +62,9 @@ const mcpHandler = createMcpHandler(() => {
         appwriteEndpoint: Boolean(process.env.APPWRITE_ENDPOINT),
         mcpAuthentication: Boolean(process.env.DANIAL_MCP_TOKEN),
         groqApi: Boolean(process.env.GROQ_API_KEY),
+        cloudflareApi: Boolean(process.env.CLOUDFLARE_API_TOKEN),
+        cloudflareAccount: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID),
+        cloudflareZone: Boolean(process.env.CLOUDFLARE_ZONE_ID),
       };
 
       return {
@@ -281,6 +284,104 @@ const mcpHandler = createMcpHandler(() => {
             },
           ],
         };
+      }
+    }
+  );
+
+
+  // Cloudflare tools are deliberately read-only. The web app must receive a
+  // narrowly scoped API token through its server-side environment.
+  const cloudflareRequest = async (path: string) => {
+    const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
+    if (!token) throw new Error("اتصال Cloudflare در محیط سرور پیکربندی نشده است.");
+    const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.success !== true) {
+      const code = response.status;
+      throw new Error(code === 401 || code === 403
+        ? "توکن Cloudflare معتبر نیست یا مجوز خواندن لازم را ندارد."
+        : `خواندن اطلاعات Cloudflare ناموفق بود (HTTP ${code}).`);
+    }
+    return payload.result;
+  };
+
+  server.registerTool(
+    "cloudflare_health",
+    {
+      description: "بررسی می‌کند اتصال سمت سرور دانیال به Cloudflare پیکربندی شده است یا خیر؛ هیچ مقدار محرمانه‌ای را نمایش نمی‌دهد و فقط وجود تنظیمات را گزارش می‌کند.",
+    },
+    async () => ({
+      content: [{
+        type: "text",
+        text: JSON.stringify({
+          provider: "Cloudflare",
+          configured: Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim()),
+          accountConfigured: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim()),
+          zoneConfigured: Boolean(process.env.CLOUDFLARE_ZONE_ID?.trim()),
+          tokenConfigured: Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim()),
+          accessMode: "read-only-tools",
+          note: "وجود متغیرها به‌تنهایی اعتبار توکن یا دسترسی API را اثبات نمی‌کند؛ برای راستی‌آزمایی از ابزارهای خواندنی استفاده کنید."
+        }, null, 2)
+      }]
+    })
+  );
+
+  server.registerTool(
+    "cloudflare_list_dns_records",
+    {
+      description: "فهرست رکوردهای DNS زون پیکربندی‌شده Cloudflare را فقط‌خواندنی می‌خواند. هیچ رکوردی را ایجاد، ویرایش یا حذف نمی‌کند.",
+      inputSchema: z.object({
+        type: z.enum(["A","AAAA","CNAME","TXT","MX","CAA","SRV"]).optional(),
+        name: z.string().min(1).max(253).optional()
+      })
+    },
+    async ({ type, name }) => {
+      const zoneId = process.env.CLOUDFLARE_ZONE_ID?.trim();
+      if (!zoneId) return { isError: true, content: [{ type: "text", text: "CLOUDFLARE_ZONE_ID در محیط سرور تنظیم نشده است." }] };
+      try {
+        const params = new URLSearchParams({ per_page: "100", page: "1" });
+        if (type) params.set("type", type);
+        if (name) params.set("name", name);
+        const rows = await cloudflareRequest(`/zones/${encodeURIComponent(zoneId)}/dns_records?${params.toString()}`);
+        const records = Array.isArray(rows) ? rows.slice(0,100).map((r: any) => ({
+          type: String(r.type ?? ""),
+          name: String(r.name ?? ""),
+          content: String(r.content ?? ""),
+          proxied: Boolean(r.proxied),
+          ttl: Number(r.ttl ?? 0)
+        })) : [];
+        return { content: [{ type: "text", text: JSON.stringify({ count: records.length, records, readOnly: true }, null, 2) }] };
+      } catch (error) {
+        return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "خطای ناشناخته در خواندن DNS." }] };
+      }
+    }
+  );
+
+  server.registerTool(
+    "cloudflare_list_workers",
+    {
+      description: "فهرست Workerهای حساب Cloudflare پیکربندی‌شده را فقط‌خواندنی گزارش می‌کند؛ هیچ Workerای مستقر یا تغییر داده نمی‌شود.",
+      inputSchema: z.object({ page: z.number().int().min(1).max(100).optional() })
+    },
+    async ({ page }) => {
+      const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+      if (!accountId) return { isError: true, content: [{ type: "text", text: "CLOUDFLARE_ACCOUNT_ID در محیط سرور تنظیم نشده است." }] };
+      try {
+        const rows = await cloudflareRequest(`/accounts/${encodeURIComponent(accountId)}/workers/scripts?page=${page ?? 1}`);
+        const workers = Array.isArray(rows) ? rows.slice(0,100).map((w: any) => ({
+          name: String(w.id ?? ""),
+          modifiedOn: w.modified_on ?? null,
+          compatibilityDate: w.compatibility_date ?? null,
+          hasAssets: Boolean(w.has_assets)
+        })) : [];
+        return { content: [{ type: "text", text: JSON.stringify({ count: workers.length, workers, readOnly: true }, null, 2) }] };
+      } catch (error) {
+        return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "خطای ناشناخته در خواندن Workerها." }] };
       }
     }
   );
