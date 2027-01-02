@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, LoaderCircle, MessageCircle, Plus, Send, ShieldCheck, Globe2, FolderOpen } from "lucide-react";
+import { ArrowRight, Bot, LoaderCircle, MessageCircle, Plus, Send, ShieldCheck, Globe2, FolderOpen, Scale } from "lucide-react";
 
 type Conversation = { id: string; title: string; updated_at: string };
 type CaseOption = { id: string; title: string; case_number: string | null; archive_number: string | null; status: string };
@@ -21,6 +21,7 @@ export default function AssistantChat() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [cases, setCases] = useState<CaseOption[]>([]);
   const [slackChannels, setSlackChannels] = useState<SlackChannel[]>([]);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [slackChannelId, setSlackChannelId] = useState("");
   const [useSlackContext, setUseSlackContext] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -147,40 +148,59 @@ export default function AssistantChat() {
 
   return (
     <div className="assistant-layout">
-      <aside className="assistant-history">
+      <aside className={`assistant-history ${historyExpanded ? "expanded" : ""}`}>
+        <div className="assistant-history-brand">
+          <Link href="/dashboard" className="assistant-brand-lockup" aria-label="بازگشت به داشبورد دفتر">
+            <span className="assistant-brand-mark"><Scale size={21} /></span>
+            <span><b>دستیار دانیال</b><small>سامانه اختصاصی و هوشمند دستیار وکالت</small></span>
+          </Link>
+          <button
+            className="assistant-history-mobile-toggle"
+            type="button"
+            onClick={() => setHistoryExpanded((value) => !value)}
+            aria-expanded={historyExpanded}
+            aria-label={historyExpanded ? "بستن تاریخچه گفتگوها" : "نمایش تاریخچه گفتگوها"}
+          >
+            <MessageCircle size={14} /> تاریخچه <span>{conversations.length}</span>
+          </button>
+        </div>
         <div className="assistant-history-head">
-          <Link href="/dashboard" className="assistant-back"><ArrowRight size={16} /> بازگشت به دفتر</Link>
+          <Link href="/dashboard" className="assistant-back"><ArrowRight size={15} /> بازگشت به فضای دفتر</Link>
           <button className="btn" type="button" onClick={newConversation}><Plus size={16} /> گفتگوی جدید</button>
         </div>
-        <div className="assistant-history-title">گفتگوهای قبلی</div>
+        <div className="assistant-history-title"><MessageCircle size={14} /> گفتگوهای اخیر</div>
         <div className="assistant-history-list">
           {conversations.map((item) => (
             <button
               key={item.id}
               type="button"
               className={`assistant-history-item ${conversationId === item.id ? "selected" : ""}`}
-              onClick={() => void loadConversation(item.id)}
+              onClick={() => { void loadConversation(item.id); setHistoryExpanded(false); }}
             >
-              <MessageCircle size={16} />
+              <MessageCircle size={15} />
               <span>{item.title}</span>
             </button>
           ))}
           {!loading && conversations.length === 0 && <p className="assistant-empty-small">هنوز گفتگویی ثبت نشده است.</p>}
         </div>
-        <div className="assistant-security-note"><ShieldCheck size={17} /> تاریخچه این حساب در فضای خصوصی دفتر نگهداری می‌شود.</div>
+        <div className="assistant-security-note"><ShieldCheck size={16} /> تاریخچه این حساب در فضای خصوصی دفتر نگهداری می‌شود.</div>
       </aside>
 
       <main className="assistant-main">
         <header className="assistant-header">
           <div className="assistant-header-icon"><Bot size={23} /></div>
           <div>
-            <div className="eyebrow">دستیار هوشمند دفتر</div>
-            <h1>گفتگو با دستیار دانیال</h1>
-            <p className="muted text-sm mt-1">پرسش حقوقی، تحلیل سند، نگارش متن و پرسش‌های عمومی</p>
+            <div className="eyebrow">فضای هوشمند کار حقوقی</div>
+            <h1>دستیار جامع دانیال</h1>
+            <p>پژوهش حقوقی، تحلیل پرونده و نگارش حرفه‌ای در یک فضای کاری</p>
           </div>
         </header>
 
-        <div className="assistant-provider-note"><span className="assistant-provider-dot" /> مدل پاسخ‌گویی از تنظیمات سرور انتخاب می‌شود: ابتدا موتور محلی دانیال و سپس ارائه‌دهندگان پشتیبانِ پیکربندی‌شده. پیام و زمینه انتخابی پرونده یا Slack برای پردازش به مدل منتخب ارسال می‌شود؛ هزینه API مستقل از اشتراک ChatGPT است.</div>
+        <div className="assistant-provider-note">
+          <span className="assistant-provider-dot" />
+          موتور هوش مصنوعی و وضعیت اتصال‌ها از بخش سلامت سامانه قابل بررسی است.
+          <Link href="/dashboard/system">مشاهده وضعیت سامانه</Link>
+        </div>
 
         <div className="assistant-controls">
           <label className="assistant-control">
@@ -233,8 +253,8 @@ export default function AssistantChat() {
           ) : messages.length === 0 ? (
             <div className="assistant-welcome">
               <div className="assistant-welcome-icon"><Bot size={30} /></div>
-              <h2>چه کاری را شروع کنیم؟</h2>
-              <p>سؤال خود را بنویسید. برای بررسی یک پرونده، آن را از فهرست زمینه پرونده انتخاب کنید.</p>
+              <h2>از کجا شروع کنیم؟</h2>
+              <p>موضوع را مطرح کنید یا یکی از مسیرهای زیر را انتخاب کنید. برای تحلیل اختصاصی، پرونده مربوط را از بخش زمینه پرونده متصل کنید.</p>
               <div className="assistant-suggestions">
                 <button type="button" onClick={() => setDraft("این مسئله را از نظر حقوق ایران تحلیل کن و ادله موافق و مخالف را جداگانه بررسی کن.")}>تحلیل حقوقی</button>
                 <button type="button" onClick={() => setDraft("برای این موضوع یک لایحه رسمی و مستند تنظیم کن.")}>تنظیم لایحه</button>
