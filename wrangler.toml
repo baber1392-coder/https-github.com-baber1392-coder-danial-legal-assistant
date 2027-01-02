@@ -1,0 +1,7 @@
+name = "danial-edge-staging-2026-12-31"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[vars]
+DANIAL_UPSTREAM_ORIGIN = "https://danial-legal-assistant.onrender.com"
